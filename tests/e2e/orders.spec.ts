@@ -16,7 +16,7 @@ test.describe('ordens do celular', () => {
     return { text: m.result.content.map((c: any) => c.text ?? '').join(''), image: m.result.content.find((c: any) => c.type === 'image'), bad: !!m.result.isError };
   };
   const log = () => fs.readFileSync(path.join(r.data, 'pedidos.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  test.beforeAll(async () => { r = await launch({ free: true, env: { NEXUS_TEST_STRICT: '1' } }); await ready(r.panel); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
+  test.beforeAll(async () => { r = await launch({ free: true, env: { NEXUS_TEST_STRICT: '1' }, ...(win ? { args: ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] } : {}) }); await ready(r.panel); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
   test.afterAll(async () => { await r.app.close(); });
 
   test('ativar cria a pasta, registra as ferramentas e abre o canal', async () => {
