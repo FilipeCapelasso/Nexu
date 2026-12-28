@@ -4,13 +4,13 @@ jobs:
   d:
     runs-on: windows-latest
     timeout-minutes: 8
-    strategy: { fail-fast: false, matrix: { v: [antiga1, antiga2, antiga3, longa] } }
+    strategy: { fail-fast: false, matrix: { v: [antiga1, antiga2, antiga3, nova1, nova2, nova3] } }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-fund --no-audit
-      - { run: 'git show 6ad5024:src/main/guard-worker.ts > src/main/guard-worker.ts', if: matrix.v != 'longa', shell: bash }
+      - { run: 'git show 6ad5024:src/main/guard-worker.ts > src/main/guard-worker.ts', if: startsWith(matrix.v, 'antiga'), shell: bash }
       - run: npm run build
-      - run: npx playwright test ${{ matrix.v == 'longa' && 'longa' || 'orders' }} --reporter=line
+      - run: node carga.cjs
