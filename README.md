@@ -1,6 +1,6 @@
-# Claude Nexus 0.1.0
+# Claude Nexus 0.2.0
 
-Assistente de mesa para Windows 10 e 11: um avatar 3D sempre à mão, um painel de conversa com o Claude e um conjunto fechado de tarefas locais que só rodam com a sua aprovação.
+Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
 
 É um projeto pessoal e independente. Não é um produto da Anthropic.
 
@@ -8,13 +8,13 @@ Assistente de mesa para Windows 10 e 11: um avatar 3D sempre à mão, um painel 
 
 ## Instalar
 
-1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.1.0.exe.sha256`:
+1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.2.0.exe.sha256`:
 
    ```powershell
-   Get-FileHash .\ClaudeNexus-Setup-0.1.0.exe -Algorithm SHA256
+   Get-FileHash .\ClaudeNexus-Setup-0.2.0.exe -Algorithm SHA256
    ```
 
-2. Abra o `ClaudeNexus-Setup-0.1.0.exe`. Ele instala só para o seu usuário e não pede administrador.
+2. Abra o `ClaudeNexus-Setup-0.2.0.exe`. Ele instala só para o seu usuário e não pede administrador.
    O instalador **não tem assinatura digital**, porque isso exige um certificado pago. O Windows deve mostrar "O Windows protegeu o computador". Se o SHA-256 conferiu, use *Mais informações* e *Executar assim mesmo*.
 3. Para conversar com o Claude, instale o Claude Code oficial, se ainda não tiver:
 
@@ -24,6 +24,8 @@ Assistente de mesa para Windows 10 e 11: um avatar 3D sempre à mão, um painel 
 
 4. No painel do Nexus, use *Entrar no Claude*. O login acontece no próprio Claude Code; o Nexus não vê a senha.
 
+5. No primeiro uso, *Ativar tudo* liga de uma vez a voz, os avisos, o início com o Windows e as atualizações.
+
 Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude continuam funcionando.
 
 ## Usar
@@ -32,11 +34,13 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 |---|---|
 | Abrir o painel | Clique no avatar ou no ícone perto do relógio |
 | Mover ou redimensionar | Arraste o rosto; use a roda do mouse sobre ele |
-| Conversar | Aba Conversa, opção *Conversar* |
-| Pedir uma ação | Aba Conversa, opção *Pedir tarefa*. O plano aparece antes e você aprova ou recusa |
+| Chamar | Diga “Parceiro” e o pedido: “Parceiro, abre a calculadora”. Depois da resposta, continue falando por alguns segundos sem repetir o chamado |
+| Conversar | Escreva ou fale. Se o assunto já apareceu em outra conversa, ele continua por lá |
+| Pedir uma ação | “abre o Chrome”, “pesquisa motos clássicas”, “organize meus Downloads por tipo” |
+| Voltar ao Claude | “abre o Claude” ou “abre o Claude Code”: volta para a aba já aberta e só cria outra se não achar |
 | Falar | Segure *Segure para falar*. Na primeira vez, baixe o módulo de voz em Ajustes (208 MB) |
 | Usar pelo celular | Aba Celular. Leia [docs/celular.md](docs/celular.md) |
-| Iniciar com o Windows | Ajustes, *Iniciar junto com o Windows* (desligado por padrão) |
+| Iniciar com o Windows | Ajustes, *Iniciar junto com o Windows* (ligado por *Ativar tudo*) |
 
 ## Pausar, sair e desinstalar
 
@@ -49,21 +53,23 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 | O quê | Onde |
 |---|---|
 | Aplicativo | `%LOCALAPPDATA%\Programs\Claude Nexus` |
-| Ajustes, histórico, memória, registros e voz | `%LOCALAPPDATA%\ClaudeNexus` |
-| Extensão opcional do navegador | `%LOCALAPPDATA%\Programs\Claude Nexus\resources\extension` |
+| Ajustes, histórico, memória, chats importados, registros e voz | `%LOCALAPPDATA%\ClaudeNexus` |
 
 ## O que funciona, o que é experimental e o que não existe
 
-**Funcional** (testado conforme o [relatório](docs/testes.md)): avatar e estados, painel, conversa, tarefas com aprovação e desfazer, organizar pastas, abrir programas e arquivos liberados, listar e focar janelas, criar documentos `md`, `txt`, `html` e `csv`, histórico, memória opcional, transcrição de voz local, pausa, início automático, instalador e desinstalador.
+**Funcional** (testado conforme o [relatório](docs/testes.md)): avatar e vida própria, painel, conversa, continuação de conversas do Claude Code, chamado por voz, ações liberadas com desfazer, abrir programas do menu Iniciar, pesquisar na web, volta à aba do Claude, avisos do Claude Code deste computador, histórico, memória opcional, pausa, início automático, instalador e atualização automática.
 
-**Experimental** (feito, mas falta uma prova em uso real): Remote Control pelo celular, leitura das respostas em voz alta com a voz do Windows, extensão que volta à aba já aberta do Claude.
+**Experimental** (feito, mas falta uma prova em uso real): Remote Control pelo celular e leitura das respostas em voz alta com a voz do Windows.
 
-**Não existe nesta versão:**
-- Dispatch: a documentação oficial informa que foi descontinuado.
-- Tarefas do celular dentro do painel: a Anthropic não oferece esses eventos a outros programas.
-- Captura de tela, controle de mouse e teclado ou automação de outros programas. Para isso, o Claude Desktop tem o recurso oficial *Computer use*.
-- Documentos do Word, Excel ou PowerPoint.
-- Assinatura digital e atualização automática.
+**Não existe, por limite da Anthropic:**
+- Ler os chats do `claude.ai` sozinho. Para procurar neles, importe a exportação oficial em Ajustes. Sem ela, o Nexus abre o Claude Desktop com um pedido pronto para procurar.
+- Avisos de chats do `claude.ai` e de sessões na nuvem. Esses serviços não enviam eventos a outros programas; use as notificações do app Claude.
+
+**Não existe nesta versão:** captura de tela, controle do mouse e teclado, documentos do Office e assinatura digital.
+
+## Atualizações
+
+A cada hora o Nexus procura uma versão nova nas publicações deste repositório, baixa, confere o SHA-512 e instala quando você se afasta do computador. O repositório precisa estar público para isso funcionar. Para publicar uma versão: mude o número em `package.json`, descreva em `NOVIDADES.json` e envie para `main`. A publicação só acontece se os testes no Windows passarem, incluindo o de instalar e se atualizar.
 
 ## Custos
 

@@ -7,9 +7,12 @@
 5. **Sem captura de tela nem controle do mouse.** O Claude Desktop já tem o *Computer use* oficial. Refazer isso aqui traria muito risco e pouco ganho.
 6. **Dispatch fora.** A documentação oficial informa que foi descontinuado.
 7. **Remote Control só como atalho.** A Anthropic não publica eventos dessas sessões para outros programas, então o painel não finge acompanhar as tarefas do celular.
-8. **Extensão opcional para achar a aba do Claude.** Sem ela, um programa comum não enxerga abas. Ela só tem acesso a `claude.ai`.
+8. **Aba do Claude pela acessibilidade do Windows.** Na 0.1 dependia de uma extensão instalada à mão; agora funciona sem ela.
 9. **Voz local com Whisper base.** O áudio não sai do computador. O modelo tem 208 MB e por isso é opcional.
-10. **Aprovação sempre para mover arquivos**, mesmo quando é você quem pede, com registro para desfazer.
+10. **Tudo liberado por padrão, a pedido do dono.** Vale para a lista fechada de operações, com desfazer. Um botão em Ferramentas volta a pedir aprovação.
 11. **Instalação por usuário, sem administrador.** O auxiliar de elevação que o empacotador inclui por padrão foi retirado.
 12. **Sem assinatura digital.** Exige um certificado pago, que não foi contratado. O SHA-256 permite conferir o arquivo.
-13. **Avatar original.** Máscara de porcelana com emendas douradas, gerada por código. Não usa marca nem personagem da Anthropic.
+13. **Avatar original.** Espírito de porcelana com emendas douradas, cachecol e mãos soltas, desenhado por código. Não usa marca nem personagem da Anthropic.
+14. **Escuta contínua só local.** A pedido do dono, o microfone fica aberto. Em troca, nada sem o chamado sai do processo de voz.
+15. **Avisos por arquivo, sem porta de rede.** O Claude Code grava o aviso em uma pasta do Nexus, que o lê e apaga.
+16. **Atualização pelo GitHub público.** Um repositório privado exigiria embutir uma credencial no aplicativo.

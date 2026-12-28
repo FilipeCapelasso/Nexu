@@ -1,31 +1,32 @@
 # Matriz de permissões
 
-| Operação | Risco | Você pede direto | O Claude propõe | Dá para desfazer |
-|---|---|---|---|---|
-| Listar programas liberados | baixo | executa | executa | não se aplica |
-| Listar janelas abertas | baixo | executa | pede aprovação | não se aplica |
-| Focar uma janela | baixo | executa | pede aprovação | não se aplica |
-| Abrir o Claude (site ou app) | baixo | executa | pede aprovação | não se aplica |
-| Abrir um programa liberado | médio | executa | pede aprovação | não |
-| Abrir um arquivo | médio | executa | pede aprovação | não |
-| Criar documento | médio | executa | pede aprovação | apague o arquivo |
-| Organizar pasta | alto | **pede aprovação** | **pede aprovação** | sim |
-| Desfazer organização | alto | **pede aprovação** | não pode propor | não |
-| Qualquer outra coisa | — | não existe | descartada | — |
+Em Ferramentas, *Liberar todos os programas e ações* vem ligado. Com ele, toda operação da lista roda na hora. Desligado, vale a última coluna.
 
-Com o Nexus pausado, tudo é recusado.
+| Operação | Liberado | Com aprovação ligada: você pede / o Claude propõe |
+|---|---|---|
+| Listar programas | executa | executa / executa |
+| Abrir o Claude, pesquisar ou abrir uma página | executa | executa / pede aprovação |
+| Listar ou focar janelas | executa | executa / pede aprovação |
+| Abrir programa, abrir arquivo, criar documento | executa | executa / pede aprovação |
+| Organizar pasta (dá para desfazer) | executa | pede aprovação / pede aprovação |
+| Desfazer organização | executa | pede aprovação / não pode propor |
+| Qualquer outra coisa | não existe | descartada |
+
+Não há operação para apagar, pagar, enviar mensagem ou instalar programa, nem no modo liberado. Com o Nexus pausado, tudo é recusado.
 
 ## Limites fixos
 
-- **Pastas:** só as que você liberar em Ferramentas. Não podem ser liberadas a raiz do disco, as pastas do Windows, `AppData` e as de programas. Atalhos e links que saem da pasta são recusados.
-- **Programas:** só os que você liberar. Interpretadores de comandos, como PowerShell e Prompt, são recusados.
+- **Pastas:** no modo liberado, Downloads, Documentos, Área de Trabalho, Imagens, Vídeos e Música, mais as que você acrescentar. Não podem ser liberadas a raiz do disco, as pastas do Windows, `AppData` e as de programas. Atalhos e links que saem da pasta são recusados.
+- **Programas:** no modo liberado, tudo o que está no menu Iniciar, aberto sem argumentos. Um arquivo avulso de interpretador de comandos continua recusado.
 - **Arquivos:** nada é sobrescrito nem apagado. Se o nome já existe no destino, o arquivo movido ganha um número, como `foto (2).jpg`; um documento novo é recusado.
 - **Memória e contexto:** desligados por padrão. O contexto usa só o nome do programa liberado que está na frente, nunca o título da janela. A memória pode ser editada, exportada e apagada.
-- **Microfone:** abre só enquanto você segura o botão.
+- **Microfone:** com o chamado ligado, fica aberto e a bolinha verde aparece embaixo do avatar. O som é analisado neste computador; o que vier sem “Parceiro” é descartado sem gravar nem enviar. Desliga em pausa e com o Windows bloqueado. Com o chamado desligado, abre só enquanto você segura o botão.
+- **Conversas:** para achar um assunto, lê as conversas do Claude Code em `~/.claude/projects` e os chats que você importar. O índice fica só na memória do aplicativo.
+- **Avisos:** acrescenta três entradas ao `settings.json` do Claude Code, com cópia em `settings.json.antes-do-nexus`. O aviso não aprova nem recusa nada. Desligar em Ajustes retira as entradas.
 
 ## O que o Nexus não faz
 
-Não lê a área de transferência, não registra teclas, não captura a tela, não lê cookies nem tokens, não envia mensagens, não movimenta dinheiro, não instala programas e não age com a sessão bloqueada.
+Só escreve na área de transferência a sua própria frase, quando leva você a uma conversa que mora em outra janela. Não lê a área de transferência, não registra teclas, não captura a tela, não lê cookies nem tokens, não envia mensagens, não movimenta dinheiro, não instala programas e não age com a sessão bloqueada.
 
 ## Rede
 
@@ -33,6 +34,7 @@ Não lê a área de transferência, não registra teclas, não captura a tela, n
 |---|---|
 | Servidores da Anthropic, pelo Claude Code oficial | Ao conversar ou pedir tarefa |
 | `github.com/k2-fsa/sherpa-onnx` | Só ao baixar o módulo de voz, com SHA-256 conferido |
-| Navegador padrão | Quando você abre o Claude ou uma página de ajuda |
+| `github.com/FilipeCapelasso/Nexu` | A cada hora, para procurar atualização |
+| Navegador padrão | Quando você abre o Claude, pesquisa ou abre uma página |
 
 O áudio e a transcrição ficam no computador.

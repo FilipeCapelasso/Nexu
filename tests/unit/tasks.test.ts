@@ -13,7 +13,7 @@ let answer: (t: TaskView, s: AbortSignal) => Promise<boolean>, paused: boolean;
 let approve: ReturnType<typeof vi.fn>, seen: string[];
 const mk = (timeoutMs?: number) => new TaskQueue({ prepare: createPreparer({ store, platform, pickedFiles: picked }), approve: approve as any, isPaused: () => paused, onChange: (t) => seen.push(t.status), timeoutMs });
 const put = (n: string, c = n) => fs.writeFile(path.join(box, n), c);
-const tree = async (d = box) => (await fs.readdir(d, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name))).sort();
+const tree = async (d = box) => (await fs.readdir(d, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).sort();
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(TMP, 'nexus-')); box = path.join(dir, 'caixa'); outside = path.join(dir, 'fora');

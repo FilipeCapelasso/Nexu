@@ -20,6 +20,6 @@ export const ready = (p: Page) => expect.poll(async () => (await state(p)).avata
 export const pick = (a: ElectronApplication, p: string) => a.evaluate(({ dialog }, f) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, p);
 /** Diz ao Nexus há quantos segundos ninguém mexe no computador. */
 export const idle = (r: Rig, s: number) => fs.writeFileSync(path.join(r.data, 'parado'), String(s));
-export const files = (d: string) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name))).sort();
+export const files = (d: string) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).sort();
 export const mouse = (...a: (string | number)[]) => execFileSync('xdotool', a.map(String));
 export const bounds = (a: ElectronApplication) => a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('avatar'))!.getBounds());

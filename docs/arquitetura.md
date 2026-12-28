@@ -21,11 +21,11 @@ Painel (React)      ─┘                          ├─ Claude Code oficial (
 
 ## Caminho de um pedido
 
-1. No modo *Pedir tarefa*, o texto vai para o Claude Code oficial pela entrada padrão, com **todas as ferramentas dele desligadas**.
+1. Pedidos simples, como “abre a calculadora”, são resolvidos aqui (`src/core/intent.ts`). Os outros pedidos de ação vão para o Claude Code oficial pela entrada padrão, com **todas as ferramentas dele desligadas**.
 2. O Claude devolve uma proposta em JSON com até 5 operações.
 3. O Nexus valida cada operação. O que não está no contrato é descartado.
 4. A política decide a partir do tipo de operação, de quem pediu e do estado de pausa. Ela não recebe texto; por isso nenhuma página, documento ou resposta consegue conceder permissão.
-5. O plano mostra alvo, passos e impacto. Só depois do seu *Aprovar* a tarefa roda.
+5. O plano mostra alvo, passos e impacto. No modo liberado a tarefa roda na hora; sem ele, só depois do seu *Aprovar*.
 6. O resultado vem do que aconteceu de fato. Mover arquivos gera um registro que permite desfazer.
 
 ## Proteções
@@ -36,8 +36,25 @@ Painel (React)      ─┘                          ├─ Claude Code oficial (
 - Nenhuma porta de rede é aberta.
 - Executável com fusíveis do Electron travados e verificação de integridade do pacote.
 - Registros sem o texto das conversas e com segredos mascarados.
+- O PowerShell é usado só com dois scripts fixos: listar o menu Iniciar e achar a aba do Claude.
 - Aprovações abertas são encerradas ao bloquear o Windows.
+
+## Vida própria
+
+`src/main/life.ts` olha há quanto tempo ninguém mexe no computador. Depois de 12 s o avatar voa por curvas até as bordas da tela e encena algo; depois de 5 min cochila. Quando você volta, ele volta ao lugar, a não ser que o cursor esteja perto dele. Fica quieto em tela cheia, pausado ou ocupado.
+
+## Chamado por voz
+
+O painel entrega o microfone em blocos de 0,1 s ao processo de voz. O Silero VAD detecta fala; só então o Whisper transcreve o primeiro segundo e meio. Sem o chamado, o trecho é descartado ali mesmo. Com ele, a frase inteira é transcrita e só o pedido sai do processo.
 
 ## Voltar à aba do Claude já aberta
 
-Um programa comum não enxerga as abas do navegador. Sem a extensão, o Nexus abre `claude.ai` no navegador padrão. Com a extensão opcional, que só tem acesso a `claude.ai`, a aba existente recebe o foco. Para instalar: Ajustes, *Abrir a pasta da extensão*; no navegador, abra a página de extensões, ligue o modo de desenvolvedor e carregue essa pasta.
+O Nexus usa a acessibilidade do Windows para ler os títulos das abas do Chrome, Edge, Brave, Opera, Vivaldi e Firefox. O conteúdo das páginas não é lido. Se nenhuma aba tem o título do Claude, abre uma nova.
+
+## Continuar conversas
+
+`src/core/topics.ts` compara as palavras da sua frase com as conversas guardadas e dá mais peso às raras e às do título. Com semelhança suficiente, retoma a sessão com `claude --resume`. Se ela estiver aberta em outra janela, traz a janela à frente.
+
+## Atualização
+
+`src/main/updater.ts` usa o electron-updater com as publicações do GitHub. O endereço vem gravado no aplicativo e o pacote só é aceito se o SHA-512 conferir.

@@ -11,6 +11,8 @@ Versões fixas em `package.json` e `package-lock.json`. Custo de todas: zero. O 
 | Three.js | 0.188.0 | MIT | Avatar 3D |
 | koffi | 3.5.1 | MIT | Listar e focar janelas do Windows |
 | sherpa-onnx | 2.0.4 | Apache-2.0 | Transcrição local |
+| Silero VAD | modelo de 0,6 MB | MIT | Perceber quando há fala |
+| electron-updater | 6.8.11 | MIT | Atualização automática |
 | zod | 4.6.7 | MIT | Validação |
 | unbzip2-stream | 1.4.3 | MIT | Extrair o módulo de voz |
 | Bricolage Grotesque | 6.0.1 | OFL-1.1 | Títulos |
@@ -18,7 +20,7 @@ Versões fixas em `package.json` e `package-lock.json`. Custo de todas: zero. O 
 
 Os textos completos das licenças vão junto do aplicativo, em `resources\LICENCAS-TERCEIROS.txt`.
 
-O avatar (`assets/avatar.glb`, 27.128 triângulos), o ícone e as cores são originais, gerados por `scripts/build-avatar.mjs`. Nenhuma marca da Anthropic é usada.
+O avatar, o ícone e as cores são originais, desenhados por código em `src/renderer/avatar/`. Nenhuma marca da Anthropic é usada.
 
 ## Baixado só se você pedir
 
