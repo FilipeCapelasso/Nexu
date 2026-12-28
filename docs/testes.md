@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Versão 0.2.1, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
+Versão 0.3.0, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
@@ -14,16 +14,31 @@ Seu computador não participou de nenhum teste.
 
 | Bateria | Linux | Windows |
 |---|---|---|
-| Tipos (TypeScript) e unidade | 97 de 97 | 97 de 97 |
+| Tipos (TypeScript) e unidade | 134 de 134 | 134 de 134 |
 | Uso principal | 14 de 14 | 13 de 13 |
 | Falhas e recuperação | 4 de 4 | 4 de 4 |
 | Vida própria, conversas antigas, avisos, painel | 7 de 7 | 6 de 6 |
+| Ordens do celular e guarda | 7 de 7 | 8 de 8 |
 | Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
 | Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
 | Voz: baixar, ouvir o chamado, pesquisar, pausar | 1 de 1 | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 | |
 
 Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
+
+## O que você pediu na 0.3
+
+| Pedido | Situação | Prova |
+|---|---|---|
+| Travar mouse e teclado | passou no Windows | Entrada simulada no sistema: o cursor não saiu do lugar e nenhuma tecla passou. Guarda de 80 s com 18 tentativas de cada tipo, todas contadas. **Falta com um mouse e um teclado físicos** |
+| Correr até o mouse e segurar | passou | O avatar chega ao cursor e fecha as mãos; conferido em imagem no Linux |
+| Aviso para quem digita | passou no Windows | “Não pode mexer no teclado até a segunda ordem.”, sem nenhuma dica de como liberar |
+| Só o celular libera | passou no Windows | Pausar, abrir o painel e entrar com a senha do Windows não encerram a guarda |
+| Mexer no computador a distância | passou no Windows | Com a guarda ligada, abriu, digitou e salvou um texto com acentos no Bloco de Notas. Uma tecla física no meio não entrou no texto |
+| Receber ordens de um chat no Claude | parcial | O Claude Code oficial conectou nas ferramentas do Nexus. As ordens foram enviadas pelo mesmo endereço que ele usa. **Falta com o seu login e o seu celular** |
+| Pesquisar em vários sites | parcial | A sessão recebe as instruções e a permissão. **Falta uma pesquisa real pelo celular** |
+
+A guarda falhava às vezes com o computador muito ocupado: com o processador cheio, passou em 3 de 6 repetições. Com prioridade alta e a trava renovada a cada segundo, passou em 6 de 6.
 
 ## O que você pediu na 0.2
 
@@ -42,7 +57,7 @@ Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testa
 
 A 0.2.0 saiu com um defeito: uma regra que diminui o instalador descartava parte do `koffi`, o módulo que conversa com as janelas do Windows. Voltar para a aba do Claude e trocar de janela falhavam no aplicativo instalado. As baterias não viram porque testam o código antes de empacotar. A mesma regra já existia na 0.1.0.
 
-Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de cada publicação: janelas, menu Iniciar, abas, atualizador e voz (baixar, transcrever e ligar a escuta). Se um item falhar, a versão não é publicada.
+Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de cada publicação: janelas, menu Iniciar, abas, atualizador, guarda, foto da tela e voz (baixar, transcrever e ligar a escuta). Se um item falhar, a versão não é publicada.
 
 ## Consumo
 
@@ -68,14 +83,15 @@ Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,
 
 ## Ainda sem prova
 
-- Remote Control com o seu celular.
+- Ordens com o seu celular, do começo ao fim.
+- Guarda com mouse e teclado físicos, e em tela de toque.
 - Leitura em voz alta com as vozes do Windows.
 - Mais de um monitor, com escalas diferentes.
 - Título das abas do `claude.ai/code` quando você está conectado.
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Confira em Ajustes se a versão é a 0.2.1 e clique em **Ativar tudo**.
+1. Confira em Ajustes se a versão é a 0.3.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
 2. Diga "Parceiro, pesquise motos usadas".
 3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
 4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.

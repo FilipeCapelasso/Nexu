@@ -94,8 +94,7 @@ function makeRoom() {
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
 const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
 function openPanel(section?: string) {
-  if (ctl.orders.guard.on) return;
-  if (!panel) return;
+  if (!panel || ctl.orders.guard.on) return;
   if (!panel.isVisible() && avatar) { const a = avatar.getBounds(), d = screen.getDisplayMatching(a).workArea, b = panel.getBounds(); const left = a.x - b.width - 8; panel.setBounds({ ...b, x: Math.round(left >= d.x ? left : Math.min(a.x + a.width + 8, d.x + d.width - b.width)), y: Math.round(Math.max(d.y, Math.min(a.y + a.height - b.height, d.y + d.height - b.height))) }); }
   if (panel.isMinimized()) panel.restore();
   panel.show(); panel.focus();
