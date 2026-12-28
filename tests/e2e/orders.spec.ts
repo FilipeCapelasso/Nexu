@@ -6,6 +6,7 @@ import { away, bounds, launch, ready, req, state, type Rig } from './helpers';
 
 const win = process.platform === 'win32';
 test.describe('ordens do celular', () => {
+  test.describe.configure({ mode: 'serial' });
   let r: Rig, url = '', auth = '', id = 0; const poke = (w: 'key' | 'mouse') => { if (win) physical(w); else fs.writeFileSync(path.join(r.data, 'mexeu'), w); };
   /** Entrada sem a marca do Nexus, como a de uma pessoa. */
   const user = () => (require('koffi') as typeof import('koffi')).load('user32.dll');
@@ -16,7 +17,8 @@ test.describe('ordens do celular', () => {
     return { text: m.result.content.map((c: any) => c.text ?? '').join(''), image: m.result.content.find((c: any) => c.type === 'image'), bad: !!m.result.isError };
   };
   const log = () => fs.readFileSync(path.join(r.data, 'pedidos.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  test.beforeAll(async () => { r = await launch({ free: true, env: { NEXUS_TEST_STRICT: '1' }, ...(win ? { args: ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] } : {}) }); await ready(r.panel); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
+  test.beforeAll(async () => { r = await launch({ free: true, env: { NEXUS_TEST_STRICT: '1' } }); await ready(r.panel); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
+  test.afterEach(async ({}, t) => { if (t.status === t.expectedStatus) return; console.log(JSON.stringify((await state(r.panel)).guard), await r.avatar.evaluate(() => (window as any).__avatar?.life), '\n' + fs.readFileSync(path.join(r.data, 'logs/nexus.log'), 'utf8')); });
   test.afterAll(async () => { await r.app.close(); });
 
   test('ativar cria a pasta, registra as ferramentas e abre o canal', async () => {

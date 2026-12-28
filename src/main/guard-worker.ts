@@ -7,9 +7,9 @@ const port = (process as any).parentPort as { postMessage(m: unknown): void; on(
 /** Marca das ações do próprio Nexus, para uma ordem do celular funcionar durante a guarda. */
 const OURS = 0x4e585553;
 const strict = process.argv.includes('--tudo');
-let beat = Date.now(), lastSent = 0; const quit = () => process.exit(0);
+let beat = Date.now(), lastSent = { key: 0, mouse: 0 }; const quit = () => process.exit(0);
 port.on('message', ({ data }) => { if (data.type === 'beat') beat = Date.now(); else quit(); });
-const tried = (what: 'key' | 'mouse', always = false) => { const now = Date.now(); if (!always && now - lastSent < 150) return; lastSent = now; port.postMessage({ type: 'try', what }); };
+const tried = (what: 'key' | 'mouse', always = false) => { const now = Date.now(); if (!always && now - lastSent[what] < 150) return; lastSent[what] = now; port.postMessage({ type: 'try', what }); };
 
 function hold() {
   // O Windows desliga em silêncio um gancho que demora a responder. Com o computador ocupado, a prioridade evita a demora e a troca periódica religa o que cair.
