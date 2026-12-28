@@ -1,0 +1,124 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import type { AppEntry, Operation, Plan } from '../../shared/contract';
+import type { Preparer, Prepared } from '../queue';
+import type { Store } from '../store';
+import { blockedAppReason, blockedFolderReason, isExecutableFile, realInside, safeFileName } from '../paths';
+import { executeMoves, planOrganize, removeEmptyDirs, reverseMoves } from './organize';
+
+export interface WindowInfo { title: string; app: string }
+/** Tudo que toca o sistema fica atrás desta interface, para poder ser testado sem Windows. */
+export interface Platform {
+  launch: (exe: string) => Promise<void>;
+  openFile: (p: string) => Promise<void>;
+  listWindows: () => Promise<WindowInfo[]>;
+  focusWindow: (title: string) => Promise<string | null>;
+  openClaude: (target: 'tab' | 'desktop') => Promise<string>;
+}
+export interface OpsDeps { store: Store; platform: Platform; /** Arquivos que a pessoa escolheu na janela do sistema. */ pickedFiles: Set<string> }
+
+const plan = (title: string, target: string, impact: string, steps: Plan['steps'] = [], reversible = true): Plan => ({ title, target, impact, steps, reversible });
+
+export function createPreparer({ store, platform, pickedFiles }: OpsDeps): Preparer {
+  const allowedFolder = async (p: string) => {
+    const real = await realInside(store.folders(), p);
+    if (!real) throw new Error('Essa pasta não está liberada. Libere-a em Ferramentas antes de usar.');
+    const why = blockedFolderReason(real);
+    if (why) throw new Error(why);
+    if (!(await fs.stat(real)).isDirectory()) throw new Error('O caminho não é uma pasta.');
+    return real;
+  };
+  return async (op: Operation, signal): Promise<Prepared> => {
+    switch (op.op) {
+      case 'apps.list': {
+        const apps = store.apps();
+        return { plan: plan('Listar programas liberados', 'Lista do Nexus', 'Só leitura.'), run: async () => ({ text: apps.length ? apps.map((a) => a.name).join(', ') : 'Nenhum programa liberado ainda.' }) };
+      }
+      case 'app.open': {
+        const a: AppEntry | undefined = store.apps().find((x) => x.id === op.appId);
+        if (!a) throw new Error('Esse programa não está liberado. Libere-o em Ferramentas.');
+        const why = blockedAppReason(a.path);
+        if (why) throw new Error(why);
+        await fs.access(a.path).catch(() => { throw new Error(`${a.name} não foi encontrado no local salvo. Remova e adicione de novo.`); });
+        return { plan: plan(`Abrir ${a.name}`, a.path, 'Abre o programa com as suas permissões normais.'), run: async () => { await platform.launch(a.path); return { text: `${a.name} foi aberto.` }; } };
+      }
+      case 'window.list': return { plan: plan('Listar janelas abertas', 'Títulos das janelas visíveis', 'Só leitura. Os títulos ficam neste computador.'), run: async () => { const w = await platform.listWindows(); return { text: w.length ? w.map((x) => `${x.title} (${x.app})`).join('\n') : 'Nenhuma janela visível.' }; } };
+      case 'window.focus': return { plan: plan(`Trazer a janela "${op.title}" para a frente`, op.title, 'Muda a janela ativa.'), run: async () => { const t = await platform.focusWindow(op.title); if (!t) throw new Error(`Nenhuma janela aberta tem "${op.title}" no título.`); return { text: `Janela "${t}" trazida para a frente.` }; } };
+      case 'file.open': {
+        const real = pickedFiles.has(op.path) ? await fs.realpath(op.path).catch(() => null) : await realInside(store.folders(), op.path);
+        if (!real) throw new Error('Só abro arquivos que você escolheu ou que estão em pastas liberadas.');
+        if (isExecutableFile(real)) throw new Error('Esse tipo de arquivo executa código e não é aberto pelo Nexus.');
+        if (!(await fs.stat(real)).isFile()) throw new Error('O caminho não é um arquivo.');
+        return { plan: plan(`Abrir ${path.basename(real)}`, real, 'Abre no programa padrão do Windows.'), run: async () => { await platform.openFile(real); return { text: `${path.basename(real)} foi aberto.` }; } };
+      }
+      case 'document.create': {
+        const dir = await allowedFolder(op.folder);
+        const name = safeFileName(op.name);
+        if (!name) throw new Error('Nome de arquivo inválido. Evite \\ / : * ? " < > |.');
+        const file = path.join(dir, `${name}.${op.ext}`);
+        return {
+          plan: plan(`Criar ${name}.${op.ext}`, file, 'Cria um arquivo novo. Se o nome já existir, nada é sobrescrito.', op.content.split('\n').slice(0, 12).map((text) => ({ text }))),
+          run: async () => {
+            try { await fs.writeFile(file, op.content, { flag: 'wx' }); }
+            catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`Já existe ${name}.${op.ext} nessa pasta. Escolha outro nome.`); throw e; }
+            return { text: `Documento criado em ${file}` };
+          },
+        };
+      }
+      case 'folder.organize': {
+        const dir = await allowedFolder(op.path);
+        const moves = await planOrganize(dir, op.mode, signal);
+        if (!moves.length) throw new Error('Não há arquivos soltos para organizar nessa pasta.');
+        const groups = new Set(moves.map((m) => path.dirname(m.to)));
+        return {
+          plan: plan(`Organizar ${path.basename(dir)} por ${op.mode === 'type' ? 'tipo' : 'mês'}`, dir,
+            `Move ${moves.length} ${moves.length === 1 ? 'arquivo' : 'arquivos'} para ${groups.size} ${groups.size === 1 ? 'subpasta' : 'subpastas'}. Nada é apagado nem sobrescrito, e dá para desfazer.`,
+            moves.map((m) => ({ from: path.basename(m.from), to: path.relative(dir, m.to), text: path.basename(m.from) }))),
+          run: async ({ signal, progress }) => {
+            const undoId = randomUUID();
+            const r = await executeMoves(dir, moves, { signal, onProgress: progress, onMoved: (d) => { if (d.length) store.saveJournal(undoId, dir, d); } });
+            const bad = r.failed.length ? ` ${r.failed.length} não movidos: ${r.failed.slice(0, 3).map((f) => f.error).join(' ')}` : '';
+            if (!r.done.length && r.failed.length) throw new Error(`Nenhum arquivo foi movido.${bad}`);
+            return { text: `${r.done.length} de ${moves.length} arquivos movidos.${bad}`, ...(r.done.length ? { undoId } : {}) };
+          },
+        };
+      }
+      case 'folder.undo': {
+        const j = store.journal(op.journalId);
+        if (!j) throw new Error('Não encontrei o registro dessa organização.');
+        if (j.undone) throw new Error('Essa organização já foi desfeita.');
+        const dir = await allowedFolder(j.folder);
+        const moves = reverseMoves(j.moves);
+        return {
+          plan: plan(`Desfazer organização de ${path.basename(dir)}`, dir, `Devolve ${moves.length} arquivos ao lugar de origem. Nada é sobrescrito.`, moves.map((m) => ({ from: path.relative(dir, m.from), to: path.basename(m.to), text: path.basename(m.to) }))),
+          run: async ({ signal, progress }) => {
+            const r = await executeMoves(dir, moves, { signal, onProgress: progress });
+            await removeEmptyDirs(r.done.map((m) => path.dirname(m.from)));
+            if (r.failed.length || r.cancelled) {
+              const back = new Set(r.done.map((m) => m.from));
+              store.saveJournal(op.journalId, dir, j.moves.filter((m) => !back.has(m.to)));
+              if (!r.done.length) throw new Error(`Nada foi devolvido. ${r.failed[0]?.error ?? ''}`);
+            } else store.markUndone(op.journalId);
+            return { text: `${r.done.length} de ${moves.length} arquivos devolvidos.${r.failed.length ? ` ${r.failed.length} não voltaram: ${r.failed[0]!.error}` : ''}` };
+          },
+        };
+      }
+      case 'claude.open': return { plan: plan(op.target === 'tab' ? 'Abrir o Claude no navegador' : 'Abrir o Claude Desktop', op.target === 'tab' ? 'https://claude.ai' : 'Claude Desktop', 'Abre um programa seu. Nada é enviado.'), run: async () => ({ text: await platform.openClaude(op.target) }) };
+    }
+  };
+}
+
+export function describe(op: Operation, store: Store): string {
+  switch (op.op) {
+    case 'apps.list': return 'Listar programas liberados';
+    case 'app.open': return `Abrir ${store.apps().find((a) => a.id === op.appId)?.name ?? 'programa'}`;
+    case 'window.list': return 'Listar janelas abertas';
+    case 'window.focus': return `Ir para a janela "${op.title}"`;
+    case 'file.open': return `Abrir ${path.basename(op.path)}`;
+    case 'folder.organize': return `Organizar ${path.basename(op.path)} por ${op.mode === 'type' ? 'tipo' : 'mês'}`;
+    case 'folder.undo': return 'Desfazer organização';
+    case 'document.create': return `Criar ${op.name}.${op.ext}`;
+    case 'claude.open': return op.target === 'tab' ? 'Abrir o Claude no navegador' : 'Abrir o Claude Desktop';
+  }
+}

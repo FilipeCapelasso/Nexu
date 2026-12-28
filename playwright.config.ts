@@ -1,0 +1,3 @@
+import { defineConfig } from '@playwright/test';
+// Um app por vez: há trava de instância única e o mouse real é compartilhado.
+export default defineConfig({ testDir: 'tests/e2e', workers: 1, timeout: 45_000, reporter: 'list', use: { trace: 'off' } });

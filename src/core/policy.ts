@@ -1,0 +1,24 @@
+import type { Operation, OpName, Origin, Risk } from '../shared/contract';
+
+export type Decision = { kind: 'allow'; risk: Risk } | { kind: 'ask'; risk: Risk } | { kind: 'deny'; risk: Risk; reason: string };
+
+const RISK: Record<OpName, Risk> = {
+  'apps.list': 'low', 'window.list': 'low', 'claude.open': 'low',
+  'window.focus': 'low', 'app.open': 'medium', 'file.open': 'medium', 'document.create': 'medium',
+  'folder.organize': 'high', 'folder.undo': 'high',
+};
+export const riskOf = (op: OpName): Risk => RISK[op];
+
+/**
+ * A decisão usa somente a operação já validada, quem a pediu e o estado do app.
+ * Nenhum texto (página, documento, resposta do Claude) entra aqui; por isso nenhum texto concede permissão.
+ */
+export function decide(op: Operation, origin: Origin, ctx: { paused: boolean }): Decision {
+  const risk = RISK[op.op];
+  if (!risk) return { kind: 'deny', risk: 'high', reason: 'Operação desconhecida.' };
+  if (ctx.paused) return { kind: 'deny', risk, reason: 'O Nexus está pausado. Retome para executar tarefas.' };
+  // Listagens revelam títulos de janelas e programas: se a origem é o Claude, o resultado fica só na fila local.
+  if (risk === 'high') return { kind: 'ask', risk };
+  if (origin === 'claude') return op.op === 'apps.list' ? { kind: 'allow', risk } : { kind: 'ask', risk };
+  return { kind: 'allow', risk };
+}

@@ -1,0 +1,162 @@
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Controller } from './controller';
+import type { Pushed } from '../shared/contract';
+
+const dist = path.join(__dirname, '..');
+const resources = app.isPackaged ? process.resourcesPath : path.join(dist, '..');
+if (process.platform === 'win32' && process.env.LOCALAPPDATA) app.setPath('userData', path.join(process.env.LOCALAPPDATA, 'ClaudeNexus'));
+if (process.env.NEXUS_DATA_DIR && !app.isPackaged) app.setPath('userData', process.env.NEXUS_DATA_DIR);
+app.setAppUserModelId('pessoal.claude.nexus');
+app.enableSandbox();
+protocol.registerSchemesAsPrivileged([{ scheme: 'nexus', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+if (!app.requestSingleInstanceLock()) app.exit(0);
+
+let avatar: BrowserWindow | null = null, panel: BrowserWindow | null = null, tray: Tray | null = null, ctl: Controller, quitting = false;
+const ORIGIN = 'nexus://app';
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+function serve() {
+  const root = path.join(dist, 'renderer');
+  protocol.handle('nexus', async (req) => {
+    const u = new URL(req.url); const file = path.normalize(path.join(root, decodeURIComponent(u.pathname)));
+    if (u.host !== 'app' || !file.startsWith(root + path.sep)) return new Response('', { status: 403 });
+    try { return new Response(new Uint8Array(await fs.promises.readFile(file)), { headers: { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' } }); }
+    catch { return new Response('', { status: 404 }); }
+  });
+}
+const roleOf = (e: IpcMainInvokeEvent | IpcMainEvent): 'avatar' | 'panel' | null => {
+  const f = e.senderFrame; if (!f || f.parent || !f.url.startsWith(ORIGIN + '/')) return null;
+  return e.sender === avatar?.webContents ? 'avatar' : e.sender === panel?.webContents ? 'panel' : null;
+};
+const prefs = (name: string): Electron.WebPreferences => ({ preload: path.join(dist, 'preload', name), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged });
+
+const dims = (s: number) => ({ width: s, height: Math.round(s * 1.24) });
+function keepVisible(b: Electron.Rectangle): Electron.Rectangle {
+  const a = screen.getDisplayMatching(b).workArea;
+  return { ...b, x: Math.round(Math.min(Math.max(b.x, a.x - b.width * 0.4), a.x + a.width - b.width * 0.6)), y: Math.round(Math.min(Math.max(b.y, a.y - b.height * 0.2), a.y + a.height - b.height * 0.6)) };
+}
+function savePos() { if (!avatar) return; const { x, y } = avatar.getBounds(); ctl.store.setMeta('posicao', JSON.stringify([x, y])); }
+
+function createAvatar() {
+  const s = ctl.store.settings(); const { width, height } = dims(s.avatarSize); const wa = screen.getPrimaryDisplay().workArea;
+  let x = wa.x + wa.width - width - 24, y = wa.y + wa.height - height - 12;
+  try { const p = JSON.parse(ctl.store.meta('posicao') ?? 'null'); if (Array.isArray(p) && p.every(Number.isFinite)) [x, y] = p; } catch { /* posição inválida volta ao canto */ }
+  const w = (avatar = new BrowserWindow({ ...keepVisible({ x, y, width, height }), title: 'Claude Nexus', transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: s.alwaysOnTop, backgroundColor: '#00000000', webPreferences: { ...prefs('avatar.cjs'), backgroundThrottling: true } }));
+  if (process.platform === 'win32') w.setIgnoreMouseEvents(true, { forward: true });
+  w.once('ready-to-show', () => { if (ctl.store.meta('oculto') !== '1') w.showInactive(); });
+  w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Avatar caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
+  void w.loadURL(`${ORIGIN}/avatar.html`);
+}
+function createPanel() {
+  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#17302c' : '#dfe9e1', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), webPreferences: prefs('panel.cjs') }));
+  w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
+  w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Painel caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
+  void w.loadURL(`${ORIGIN}/panel.html`);
+}
+const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
+const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
+function openPanel(section?: string) {
+  if (!panel) return;
+  if (!panel.isVisible() && avatar) { const a = avatar.getBounds(), d = screen.getDisplayMatching(a).workArea, b = panel.getBounds(); const left = a.x - b.width - 8; panel.setBounds({ ...b, x: Math.round(left >= d.x ? left : Math.min(a.x + a.width + 8, d.x + d.width - b.width)), y: Math.round(Math.max(d.y, Math.min(a.y + a.height - b.height, d.y + d.height - b.height))) }); }
+  if (panel.isMinimized()) panel.restore();
+  panel.show(); panel.focus();
+  if (section) push({ type: 'navigate', section });
+}
+function push(m: Pushed) { for (const w of [avatar, panel]) if (w && !w.isDestroyed()) { if (w === avatar && m.type !== 'state' && m.type !== 'viseme') continue; w.webContents.send('nexus:push', m); } }
+function toggleAvatar() { if (!avatar) return; const hide = avatar.isVisible(); if (hide) avatar.hide(); else avatar.showInactive(); ctl.store.setMeta('oculto', hide ? '1' : '0'); rebuildTray(); }
+function menu() {
+  return Menu.buildFromTemplate([
+    { label: 'Abrir painel', click: () => openPanel() },
+    { label: 'Ir para o Claude no navegador', enabled: !ctl.isPaused, click: () => { ctl.submit({ op: 'claude.open', target: 'tab' }, 'user'); } },
+    { type: 'separator' },
+    { label: 'Histórico', click: () => openPanel('historico') },
+    { label: 'Ajustes', click: () => openPanel('ajustes') },
+    { type: 'separator' },
+    { label: 'Pausar', type: 'checkbox', checked: ctl.isPaused, click: () => { ctl.setPaused(!ctl.isPaused, 'user'); rebuildTray(); } },
+    { label: avatar?.isVisible() ? 'Ocultar avatar' : 'Mostrar avatar', click: toggleAvatar },
+    { type: 'separator' },
+    { label: 'Sair', click: () => app.quit() },
+  ]);
+}
+function rebuildTray() { if (!tray) return; tray.setContextMenu(menu()); tray.setToolTip(ctl.isPaused ? 'Claude Nexus (pausado)' : 'Claude Nexus'); }
+function settingsChanged() {
+  const s = ctl.store.settings(); nativeTheme.themeSource = s.theme;
+  if (!avatar) return;
+  avatar.setAlwaysOnTop(s.alwaysOnTop); const b = avatar.getBounds(), n = dims(s.avatarSize);
+  if (b.width !== n.width) avatar.setBounds(keepVisible({ x: b.x + Math.round((b.width - n.width) / 2), y: b.y + b.height - n.height, ...n }));
+}
+
+let drag: { timer: NodeJS.Timeout; dx: number; dy: number; w: number; h: number } | null = null;
+/** Reposiciona dentro da tela com o tamanho nominal: em escala fracionada, regravar o tamanho lido faria a janela crescer. */
+const settle = () => { if (avatar) { const { x, y } = avatar.getBounds(); avatar.setBounds(keepVisible({ x, y, ...dims(ctl.store.settings().avatarSize) })); } };
+/** Leva o avatar até o cursor. Roda no temporizador e também no início e ao soltar, para um arraste rápido não se perder. */
+const follow = () => { if (!drag || !avatar) return; const p = screen.getCursorScreenPoint(); avatar.setBounds({ x: p.x - drag.dx, y: p.y - drag.dy, width: drag.w, height: drag.h }); };
+const stopDrag = () => { if (!drag) return; follow(); clearInterval(drag.timer); drag = null; settle(); savePos(); };
+function wireAvatar() {
+  const on = (ch: string, f: (v: unknown) => void) => ipcMain.on(ch, (e, v) => { if (roleOf(e) === 'avatar') f(v); });
+  on('avatar:click', () => ctl.click());
+  on('avatar:menu', () => { if (avatar) menu().popup({ window: avatar }); });
+  on('avatar:hit', (v) => { if (process.platform === 'win32' && !drag) avatar?.setIgnoreMouseEvents(v !== true, { forward: true }); });
+  on('avatar:wheel', (v) => { if (typeof v !== 'number' || !Number.isFinite(v)) return; const s = Math.round(Math.min(520, Math.max(140, ctl.store.settings().avatarSize + Math.sign(v) * -20))); ctl.store.setSettings({ avatarSize: s }); settingsChanged(); ctl.changed(); });
+  let anchor = { dx: 0, dy: 0 };
+  // O ponto de pega vem do próprio clique: lido aqui, com o computador ocupado, o cursor já teria andado.
+  on('avatar:press', (v) => { if (!Array.isArray(v) || v.length !== 2 || !v.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1000)) return; anchor = { dx: Math.round(v[0]), dy: Math.round(v[1]) }; });
+  on('avatar:drag', (v) => {
+    if (v !== true) { stopDrag(); return; }
+    if (drag || !avatar) return;
+    const n = dims(ctl.store.settings().avatarSize);
+    // Largura e altura fixas a cada passo: em telas com escala diferente o Windows arredonda e a janela cresceria.
+    drag = { ...anchor, w: n.width, h: n.height, timer: setInterval(follow, 12) }; follow();
+  });
+}
+function gazeLoop() {
+  let last = '';
+  setInterval(() => {
+    if (!avatar?.isVisible() || ctl.isPaused || ctl.store.settings().economy) return;
+    const p = screen.getCursorScreenPoint(), b = avatar.getBounds(), k = `${p.x},${p.y}`; if (k === last) return; last = k;
+    const c = (v: number) => Math.max(-1, Math.min(1, v));
+    avatar.webContents.send('nexus:gaze', [c((p.x - b.x - b.width / 2) / 700), c((p.y - b.y - b.height * 0.4) / 500)]);
+  }, 120);
+  if (process.platform !== 'win32') return;
+  // O Windows avisa o movimento sobre a janela "atravessável" por um gancho que outro programa pode bloquear.
+  // Conferir a posição do cursor garante que o clique no rosto funcione mesmo assim.
+  let near = '';
+  setInterval(() => {
+    if (!avatar?.isVisible() || drag) return;
+    const p = screen.getCursorScreenPoint(), b = avatar.getBounds(), x = p.x - b.x, y = p.y - b.y;
+    const spot = x >= 0 && y >= 0 && x < b.width && y < b.height ? `${x},${y}` : ''; if (spot === near) return; near = spot;
+    avatar.webContents.send('nexus:cursor', spot ? [x, y] : null);
+  }, 60);
+}
+
+process.on('uncaughtException', (e) => ctl?.log.error('Falha não tratada', e));
+process.on('unhandledRejection', (e) => ctl?.log.error('Promessa rejeitada', e));
+app.on('web-contents-created', (_e, c) => { c.setWindowOpenHandler(() => ({ action: 'deny' })); c.on('will-navigate', (e) => e.preventDefault()); c.on('will-attach-webview', (e) => e.preventDefault()); });
+app.on('second-instance', () => { if (avatar && !avatar.isVisible()) toggleAvatar(); openPanel(); });
+app.on('window-all-closed', () => { /* continua na bandeja */ });
+app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => { stopDrag(); ctl?.dispose(); });
+
+void app.whenReady().then(() => {
+  serve(); Menu.setApplicationMenu(null);
+  // Sem corretor: o Chromium baixaria dicionários da rede por conta própria.
+  session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerDictionaryDownloadURL('nexus://app/sem-dicionario/');
+  const micOk = (wc: Electron.WebContents | null, perm: string, types?: readonly string[]) => perm === 'media' && wc === panel?.webContents && !(types ?? []).includes('video');
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(micOk(wc, perm, (d as { mediaTypes?: string[] }).mediaTypes)));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, _o, d) => micOk(wc, perm, d.mediaType ? [d.mediaType] : []));
+  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged }, app.getPath('userData'), { extension: path.join(resources, 'extension'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') });
+  // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.
+  if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
+  nativeTheme.themeSource = ctl.store.settings().theme;
+  ipcMain.handle('nexus:request', (e, name, input) => ctl.handle(e, name, input));
+  wireAvatar(); createAvatar(); createPanel(); gazeLoop();
+  tray = new Tray(icon().resize({ width: 32, height: 32 })); tray.on('click', () => openPanel()); rebuildTray();
+  powerMonitor.on('lock-screen', () => ctl.setPaused(true, 'lock')); powerMonitor.on('unlock-screen', () => ctl.setPaused(false, 'lock'));
+  powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });
+  for (const ev of ['display-removed', 'display-metrics-changed'] as const) screen.on(ev as 'display-removed', () => { if (!drag) settle(); });
+  nativeTheme.on('updated', () => { try { panel?.setTitleBarOverlay(overlay()); } catch { /* não existe em todas as plataformas */ } });
+  if (!ctl.store.meta('visto')) { ctl.store.setMeta('visto', '1'); panel!.once('ready-to-show', () => openPanel('conversa')); }
+});
