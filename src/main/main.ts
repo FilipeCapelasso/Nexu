@@ -46,7 +46,7 @@ function createNotice() {
 }
 const stage = {
   guard(on: boolean) {
-    if (on && !notice) createNotice(); if (!on) { notice?.destroy(); notice = null; }
+    if (on && !notice) createNotice(); if (on) panel?.hide(); if (!on) { notice?.destroy(); notice = null; }
     if (!avatar) return; if (on) { avatar.setAlwaysOnTop(true, 'screen-saver'); if (!avatar.isVisible()) avatar.showInactive(); } else { avatar.setAlwaysOnTop(ctl.store.settings().alwaysOnTop); if (ctl.store.meta('oculto') === '1') avatar.hide(); } life.guard(on);
   },
   grab() { life.grab(); },
@@ -94,6 +94,7 @@ function makeRoom() {
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
 const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
 function openPanel(section?: string) {
+  if (ctl.orders.guard.on) return;
   if (!panel) return;
   if (!panel.isVisible() && avatar) { const a = avatar.getBounds(), d = screen.getDisplayMatching(a).workArea, b = panel.getBounds(); const left = a.x - b.width - 8; panel.setBounds({ ...b, x: Math.round(left >= d.x ? left : Math.min(a.x + a.width + 8, d.x + d.width - b.width)), y: Math.round(Math.max(d.y, Math.min(a.y + a.height - b.height, d.y + d.height - b.height))) }); }
   if (panel.isMinimized()) panel.restore();
@@ -113,10 +114,10 @@ function menu() {
     { label: 'Ajustes', click: () => openPanel('ajustes') },
     { type: 'separator' },
     { label: ctl.voice.wake.on ? 'Ouvindo o chamado “Parceiro”' : 'Escuta do chamado desligada', enabled: false },
-    { label: 'Pausar', type: 'checkbox', checked: ctl.isPaused, click: () => { ctl.setPaused(!ctl.isPaused, 'user'); rebuildTray(); } },
+    { label: 'Pausar', type: 'checkbox', checked: ctl.isPaused, enabled: !ctl.orders.guard.on, click: () => { ctl.setPaused(!ctl.isPaused, 'user'); rebuildTray(); } },
     { label: avatar?.isVisible() ? 'Ocultar avatar' : 'Mostrar avatar', click: toggleAvatar },
     { type: 'separator' },
-    { label: 'Sair', click: () => app.quit() },
+    { label: 'Sair', enabled: !ctl.orders.guard.on, click: () => app.quit() },
   ]);
 }
 function rebuildTray() { if (!tray) return; tray.setContextMenu(menu()); tray.setToolTip(ctl.isPaused ? 'Claude Nexus (pausado)' : 'Claude Nexus'); }

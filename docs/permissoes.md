@@ -8,6 +8,7 @@ Em Ferramentas, *Liberar todos os programas e ações* vem ligado. Com ele, toda
 | Abrir o Claude, pesquisar ou abrir uma página | executa | executa / pede aprovação |
 | Listar ou focar janelas | executa | executa / pede aprovação |
 | Abrir programa, abrir arquivo, criar documento | executa | executa / pede aprovação |
+| Ficar de guarda | executa | executa / pede aprovação |
 | Organizar pasta (dá para desfazer) | executa | pede aprovação / pede aprovação |
 | Desfazer organização | executa | pede aprovação / não pode propor |
 | Qualquer outra coisa | não existe | descartada |
@@ -24,9 +25,16 @@ Não há operação para apagar, pagar, enviar mensagem ou instalar programa, ne
 - **Conversas:** para achar um assunto, lê as conversas do Claude Code em `~/.claude/projects` e os chats que você importar. O índice fica só na memória do aplicativo.
 - **Avisos:** acrescenta três entradas ao `settings.json` do Claude Code, com cópia em `settings.json.antes-do-nexus`. O aviso não aprova nem recusa nada. Desligar em Ajustes retira as entradas.
 
+## Ordens do celular
+
+Desligadas até você ativar. As ferramentas ficam em um endereço só deste computador (`127.0.0.1`), com senha sorteada na instalação, e recusam navegadores. O Claude Code guarda essa senha para a pasta `Documentos\Nexus`. As permissões da sessão ficam em um arquivo fora dessa pasta: terminal negado; foto da tela, mouse, teclado e fim da guarda sempre perguntam no celular. A tabela está em [celular.md](celular.md).
+
+- **Guarda:** o processo que trava o teclado avisa só que houve uma tentativa. A tecla não é guardada, registrada nem enviada.
+- **Tela:** a foto só é tirada depois do seu Permitir e não é gravada no computador.
+
 ## O que o Nexus não faz
 
-Só escreve na área de transferência a sua própria frase, quando leva você a uma conversa que mora em outra janela. Não lê a área de transferência, não registra teclas, não captura a tela, não lê cookies nem tokens, não envia mensagens, não movimenta dinheiro, não instala programas e não age com a sessão bloqueada.
+Só escreve na área de transferência a sua própria frase, quando leva você a uma conversa que mora em outra janela. Não lê a área de transferência, não registra teclas, só captura a tela quando você permite pelo celular, não lê cookies nem tokens, não envia mensagens, não movimenta dinheiro, não instala programas e não age com a sessão bloqueada.
 
 ## Rede
 

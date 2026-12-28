@@ -83,7 +83,7 @@ export class Controller {
       isPaused: () => this.paused !== null,
       onChange: (t) => this.onTask(t),
     });
-    this.orders = new Orders(resources.guardWorker, { log: this.log, queue: this.queue, stage: ui.stage, settings: () => this.store.settings(), paused: () => this.paused, apps: () => this.allApps(), folders: () => this.allFolders(), act: (op) => this.act(op, 'claude'), show: (a, x, t, ms) => this.show(a, x, t, ms), speak: (t) => this.speak(t), changed: () => this.changed(),
+    this.orders = new Orders(resources.guardWorker, { log: this.log, queue: this.queue, stage: { ...ui.stage, guard: (on) => { ui.stage.guard(on); this.syncEar(); } }, phone: () => this.central.status.phase === 'ready' && this.online, settings: () => this.store.settings(), paused: () => this.paused, apps: () => this.allApps(), folders: () => this.allFolders(), act: (op) => this.act(op, 'claude'), show: (a, x, t, ms) => this.show(a, x, t, ms), speak: (t) => this.speak(t), changed: () => this.changed(),
       extra: () => (this.alerts.length ? `Avisos do Claude Code: ${this.alerts.slice(0, 5).map((a) => `${a.project} (${a.kind === 'permission' ? 'pede permissão' : a.kind === 'question' ? 'fez uma pergunta' : 'terminou'})`).join(', ')}.` : '') });
     this.central = new Central({ folder: path.join(test ? dataDir : app.getPath('documents'), 'Nexus'), dataDir, version: app.getVersion(), hands: this.orders, log: this.log, claude: () => this.claude, online: () => this.online, get: (k) => this.store.meta(k) || null, set: (k, v) => this.store.setMeta(k, v), changed: () => this.changed(), onOrder: () => { this.orders.lastOrder = Date.now(); } });
     if (process.platform === 'win32' && !this.store.meta('semeado')) {
@@ -170,6 +170,8 @@ export class Controller {
   }
 
   setPaused(on: boolean, reason: 'user' | 'lock') {
+    // De guarda, quem está na frente do computador não manda em nada.
+    if (reason === 'user' && this.orders.guard.on) return;
     if (on) { if (this.paused === 'user') return; this.paused = reason; this.listening = false; this.hearing = false; this.fromVoice = false; this.chatAbort?.abort(); this.queue.cancelAll(); this.orders.halt(reason); }
     // Desbloquear a sessão não desfaz uma pausa escolhida pela pessoa.
     else { if (reason === 'lock' && this.paused !== 'lock') return; this.paused = null; }
@@ -207,7 +209,7 @@ export class Controller {
 
   // ---------- voz ----------
   /** A escuta segue os ajustes: desliga em pausa, com a sessão bloqueada ou sem o módulo instalado. */
-  syncEar() { const want = this.store.settings().wakeWord && !this.paused && this.voice.status().installed && !this.voice.status().installing; if (want !== this.earWanted) { this.earWanted = want; if (!want) { this.hearing = false; this.fromVoice = false; } this.voice.listen(want); } }
+  syncEar() { const want = !this.orders?.guard.on && this.store.settings().wakeWord && !this.paused && this.voice.status().installed && !this.voice.status().installing; if (want !== this.earWanted) { this.earWanted = want; if (!want) { this.hearing = false; this.fromVoice = false; } this.voice.listen(want); } }
   private earWanted = false; private hearTimer?: NodeJS.Timeout;
   private setHearing(on: boolean) { clearTimeout(this.hearTimer); this.hearing = on; if (on) this.hearTimer = setTimeout(() => this.setHearing(false), 30_000); this.changed(); }
   private onEar(e: EarEvent) {

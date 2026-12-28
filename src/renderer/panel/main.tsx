@@ -162,7 +162,7 @@ function History() {
 const CENTRAL = { off: 'Mande ordens de onde estiver', starting: 'Preparando o canal', waiting: 'Falta responder no console', ready: 'Pronto para receber ordens', error: 'O canal não abriu' } as const;
 const ORDERS = ['fica de olho no meu computador e me avisa se alguém mexer', 'pesquisa em vários sites como este (cole o link) e separa ideias para o nosso projeto', 'acha a planilha de clientes e abre no computador', 'pode liberar o computador'];
 function Phone() {
-  const { s, act } = useApp(); const r = s.remote, c = s.central, g = s.guard, win = s.platform === 'win32', on = s.settings.remoteOrders; const ago = c.lastOrder ? when(c.lastOrder) : null;
+  const { s, act } = useApp(); const r = s.remote, c = s.central, g = s.guard, win = s.platform === 'win32', on = s.settings.remoteOrders, phone = c.phase === 'ready' && s.online; const ago = c.lastOrder ? when(c.lastOrder) : null;
   return (
     <>
       <section><h2>{CENTRAL[c.phase]}</h2>
@@ -172,9 +172,10 @@ function Phone() {
         {c.note && <p className={c.phase === 'error' ? 'bad' : ''}>{c.note}</p>}
         {on && <div className="row">{c.phase === 'error' && <button className="primary" onClick={() => act(() => call('central.set', true))}>Tentar de novo</button>}{(c.phase === 'ready' || c.phase === 'waiting') && <button onClick={() => act(() => call('central.show'))}>Mostrar o QR code de novo</button>}<button onClick={() => act(() => call('central.set', false))}>Desligar ordens do celular</button></div>}</section>
       <section><h2>Guarda</h2><p>Travo o mouse e o teclado até a segunda ordem. Se alguém mexer, corro até o mouse e seguro, e quem digita recebe um aviso na tela.</p>
-        <p>Para liberar: mande “pode liberar” pelo celular. Aqui no computador, aperte Ctrl+Alt+Del, escolha Bloquear e entre com a sua senha do Windows. Sem senha no Windows, qualquer pessoa consegue liberar assim.</p>
-        <div className="row">{g.countdown > 0 ? <button className="primary" onClick={() => act(() => call('guard.cancel'))}>Desistir ({g.countdown})</button> : <button disabled={!win || g.on} onClick={() => act(() => call('task.run', { op: 'guard.start' }))}>{g.on ? 'De guarda' : 'Ficar de guarda agora'}</button>}</div>
-        <p className="small">A guarda segura curiosos, mas não substitui bloquear o Windows. Telas de toque não são travadas. As teclas apertadas não são gravadas nem mostradas a ninguém.</p></section>
+        <p>Só uma ordem sua pelo celular libera: “pode liberar”. Quem estiver na frente do computador não consegue pausar nem fechar o Nexus, nem falar com ele.</p>
+        <div className="row">{g.countdown > 0 ? <button className="primary" onClick={() => act(() => call('guard.cancel'))}>Desistir ({g.countdown})</button> : <button disabled={!phone || g.on} onClick={() => act(() => call('task.run', { op: 'guard.start' }))}>{g.on ? 'De guarda' : 'Ficar de guarda agora'}</button>}</div>
+        {!phone && <p>Para usar, ative antes as ordens do celular.</p>}
+        <p className="small">Tenha também uma senha no Windows. As teclas apertadas durante a guarda não são gravadas nem enviadas; só a contagem e o horário.</p></section>
       <section><h2>O que o celular pode fazer</h2><ul className="plain"><li>Na hora: abrir programas, sites e arquivos, procurar arquivos pelo nome, organizar pastas, pesquisar na web, começar a guarda.</li><li>Com o seu toque em Permitir, no celular: ver a tela, usar o mouse e o teclado, liberar a guarda e ler ou mudar arquivos fora da pasta Nexus.</li><li>Nunca: usar o terminal, passar pela tela de senha ou mexer com uma janela de banco ou de senhas à vista.</li></ul>
         <Toggle k="remoteHands" label="Deixar o celular pedir a tela, o mouse e o teclado" hint="A imagem da tela vai para o Claude, como qualquer foto que você manda na conversa." /><Toggle k="keepAwakeRemote" label="Não suspender o computador" hint="A tela ainda pode apagar. Se o Windows pedir a senha depois disso, as ordens param até alguém entrar." /></section>
       <section><h2>O que é preciso</h2><ul className="plain"><li>Plano Pro, Max, Ultra, Team ou Enterprise. Chave de API não serve.</li><li>A mesma conta no computador e no app Claude do celular.</li><li>Computador ligado, com internet e sem estar na tela de senha.</li></ul><button className="link" onClick={() => act(() => call('link.open', 'remote-docs'))}>Ler a documentação oficial</button></section>

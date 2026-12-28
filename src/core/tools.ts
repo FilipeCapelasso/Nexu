@@ -50,7 +50,7 @@ export const TOOLS: Record<string, Tool> = {
   pasta_organizar: tool('Organiza os arquivos soltos de uma pasta por tipo ou por mês. Nada é apagado e dá para desfazer no computador.', true, z.strictObject({ pasta: z.string().min(1).max(1024), modo: z.enum(['tipo', 'mes']) }), (i, h) => h.run({ op: 'folder.organize', path: i.pasta, mode: ORGANIZE_MODES[i.modo === 'tipo' ? 0 : 1] })),
   documento_criar: tool('Cria um documento novo em uma pasta liberada. Nunca sobrescreve.', true, z.strictObject({ pasta: z.string().min(1).max(1024), nome: z.string().min(1).max(80), formato: z.enum(DOC_EXTENSIONS), conteudo: z.string().max(200_000) }), (i, h) => h.run({ op: 'document.create', folder: i.pasta, name: i.nome, ext: i.formato, content: i.conteudo })),
   vigiar_iniciar: tool('Começa a guarda: trava o mouse e o teclado do computador até segunda ordem. Quem mexer vê o avatar segurar o mouse e um aviso na tela.', true, z.strictObject({ aviso: z.string().trim().min(1).max(140).optional().describe('Frase mostrada a quem mexer; sem ela, usa a padrão') }), (i, h) => h.guardStart(i.aviso)),
-  vigiar_esperar: tool('Durante a guarda, espera até alguém mexer no computador ou o tempo acabar, e conta o que houve. Chame de novo para continuar vigiando.', true, z.strictObject({ minutos: z.number().min(0.05).max(25) }), (i, h, s) => h.guardWait(i.minutos, s), true),
+  vigiar_esperar: tool('Durante a guarda, espera até alguém mexer no computador ou o tempo acabar, e conta o que houve. Chame de novo para continuar vigiando.', true, z.strictObject({ minutos: z.number().min(0.05).max(10) }), (i, h, s) => h.guardWait(i.minutos, s), true),
   vigiar_parar: tool('Termina a guarda e libera o mouse e o teclado.', false, none, (_i, h) => h.guardStop()),
   tela_olhar: tool('Tira uma foto da tela do computador e mostra para você.', false, none, async (_i, h) => shot(await h.look())),
   controle_assumir: tool('Pede para usar o mouse e o teclado do computador por alguns minutos. Explique o motivo em uma frase clara: a pessoa lê e decide no celular.', false, z.strictObject({ motivo: z.string().trim().min(5).max(300), minutos: z.number().int().min(1).max(30) }), async (i, h) => shot(await h.controlStart(i.minutos, i.motivo))),
@@ -79,7 +79,7 @@ Esta pasta recebe ordens da pessoa dona deste computador, quase sempre pelo celu
 Pergunte antes de: enviar mensagens ou e-mails, comprar ou pagar, apagar, instalar, publicar ou mudar senhas. Nunca digite senhas nem códigos.
 
 ## Vigiar
-“Fica de olho”, “vigia”, “ninguém mexe”: use vigiar_iniciar e avise que está de guarda. Depois chame vigiar_esperar com 25 minutos e repita enquanto a guarda durar. Se alguém mexer, avise na hora e continue. Só pare quando a pessoa mandar.
+“Fica de olho”, “vigia”, “ninguém mexe”: use vigiar_iniciar e avise que está de guarda. Depois chame vigiar_esperar com 5 minutos e repita enquanto a guarda durar, sem escrever nada quando estiver tudo quieto. Se alguém mexer, avise na hora e continue. Mensagem nova da pessoa vem antes de voltar a esperar. Só libere quando ela mandar.
 
 ## Pesquisar
 Com um link ou um assunto: leia a página com WebFetch, siga para outras fontes com WebSearch, compare e separe o que serve para o projeto. Passe por pelo menos oito fontes, salvo se ela pedir outra quantidade. Salve em \`pesquisas/AAAA-MM-DD-assunto.md\` com ideias práticas, em ordem de impacto, e o link de cada fonte. No fim, mande o resumo na conversa. Use avatar_dizer para mostrar no computador o que está fazendo.

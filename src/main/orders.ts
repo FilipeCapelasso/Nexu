@@ -12,14 +12,14 @@ import * as input from './input';
 import * as native from './native';
 
 export interface Stage { /** Avatar em posto de guarda ou de volta à vida normal. */ guard(on: boolean): void; /** Corre até o cursor e segura. */ grab(): void; notice(text: string): void; /** Enquanto o celular usa o mouse, o avatar deixa os cliques passarem. */ handsOff(on: boolean): void }
-interface Deps { log: Logger; queue: TaskQueue; stage: Stage; settings: () => Settings; paused: () => 'user' | 'lock' | null; apps: () => AppEntry[]; folders: () => string[]; act: (op: Operation) => TaskView; show: (act: Activity, text: string, title: string, ms?: number) => void; speak: (t: string) => void; changed: () => void; extra: () => string }
+interface Deps { log: Logger; queue: TaskQueue; stage: Stage; settings: () => Settings; paused: () => 'user' | 'lock' | null; apps: () => AppEntry[]; folders: () => string[]; act: (op: Operation) => TaskView; show: (act: Activity, text: string, title: string, ms?: number) => void; speak: (t: string) => void; changed: () => void; extra: () => string; /** O celular consegue mandar a segunda ordem. */ phone: () => boolean }
 export const NO_KEYS = 'Não pode mexer no teclado até a segunda ordem.';
 const clock = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Orders implements Hands {
   guard: GuardStatus = { on: false, countdown: 0, since: null, by: 'here', keys: 0, mouse: 0 }; control: { until: number; why: string } | null = null;
-  private g: Guard; private count?: NodeJS.Timeout; private message = NO_KEYS; private blocker: number | null = null; private fresh = { keys: 0, mouse: 0, at: 0 }; private ended = ''; private locked = 0; private bell = new Set<() => void>(); private last: Look | null = null; private controlTimer?: NodeJS.Timeout; lastOrder = 0;
+  private g: Guard; private count?: NodeJS.Timeout; private message = NO_KEYS; private blocker: number | null = null; private fresh = { keys: 0, mouse: 0, at: 0 }; private ended = ''; private locked = 0; private entered = 0; private bell = new Set<() => void>(); private last: Look | null = null; private controlTimer?: NodeJS.Timeout; lastOrder = 0;
   constructor(worker: string, private d: Deps) { this.g = new Guard(worker, { tried: (w) => this.tried(w), lost: (why) => { this.d.log.error('Guarda: ' + why); this.guardEnd(`A guarda caiu: ${why} O mouse e o teclado estão livres.`); } }); }
   /** Não é hora de atualizar nem de reiniciar. */
   get busy() { return this.guard.on || this.guard.countdown > 0 || this.control !== null || Date.now() - this.lastOrder < 10 * 60_000; }
@@ -44,14 +44,17 @@ export class Orders implements Hands {
   // ---------- guarda ----------
   /** Pedida no próprio computador: dá tempo de tirar as mãos ou desistir. */
   async guardHere(): Promise<string> {
-    this.awake(); if (this.guard.on) return 'Já estou de guarda.'; if (this.guard.countdown) return 'Já vou começar.'; this.guard = { ...this.guard, countdown: 6, by: 'here' }; this.tickDown(); return `Começo a guarda em 6 segundos. Clique em mim para desistir. Depois, para liberar: uma ordem do celular, ou Ctrl+Alt+Del, Bloquear e a sua senha do Windows.`;
+    this.awake(); if (this.guard.on) return 'Já estou de guarda.'; if (this.guard.countdown) return 'Já vou começar.';
+    // A guarda só termina por ordem do celular. Sem ele pronto, a pessoa ficaria presa do lado de fora.
+    if (!this.d.phone()) throw new Error('Ative antes as ordens do celular, na aba Celular. É só por elas que a guarda termina.');
+    this.guard = { ...this.guard, countdown: 6, by: 'here' }; this.tickDown(); return 'Começo a guarda em 6 segundos. Clique em mim para desistir.';
   }
   private tickDown() { clearTimeout(this.count); const n = this.guard.countdown; if (!n) return; this.d.changed(); this.count = setTimeout(() => { if (n > 1) { this.guard = { ...this.guard, countdown: n - 1 }; this.tickDown(); return; } this.guard = { ...this.guard, countdown: 0 }; void this.begin('here').catch((e) => { this.d.log.error('Guarda', e); this.d.show('screen', '', e instanceof Error ? e.message : 'A guarda não começou.', 6000); }); }, 1000); }
   cancelCountdown() { if (!this.guard.countdown) return false; clearTimeout(this.count); this.guard = { ...this.guard, countdown: 0 }; this.d.changed(); return true; }
   async guardStart(message?: string) { this.awake(); if (this.guard.on) { if (message) this.message = message; return 'Já estava de guarda.'; } this.cancelCountdown(); await this.begin('phone', message); return 'De guarda. O mouse e o teclado estão travados até você mandar liberar.'; }
   private async begin(by: 'phone' | 'here', message = NO_KEYS) {
     this.awake(); await this.g.start(); if (this.d.paused()) { this.g.stop(); this.awake(); }
-    this.message = message; this.ended = ''; this.locked = 0; this.fresh = { keys: 0, mouse: 0, at: 0 }; this.guard = { on: true, countdown: 0, since: Date.now(), by, keys: 0, mouse: 0 };
+    this.message = message; this.ended = ''; this.locked = 0; this.entered = 0; this.fresh = { keys: 0, mouse: 0, at: 0 }; this.guard = { on: true, countdown: 0, since: Date.now(), by, keys: 0, mouse: 0 };
     // Com a tela apagada, muitos computadores pedem a senha e as ordens deixariam de funcionar.
     this.blocker ??= powerSaveBlocker.start('prevent-display-sleep'); this.d.stage.guard(true); this.d.log.info(`Guarda iniciada (${by === 'phone' ? 'celular' : 'aqui'})`); this.d.changed();
   }
@@ -67,11 +70,12 @@ export class Orders implements Hands {
   }
   async guardWait(minutes: number, signal: AbortSignal): Promise<string> {
     if (!this.guard.on) { const w = this.ended; this.ended = ''; if (w) return w; throw new Error('Não estou de guarda. Use vigiar_iniciar.'); }
-    if (!this.fresh.at && !this.locked) await new Promise<void>((ok) => { const done = () => { clearTimeout(t); this.bell.delete(done); signal.removeEventListener('abort', done); ok(); }, t = setTimeout(done, minutes * 60_000); this.bell.add(done); signal.addEventListener('abort', done, { once: true }); });
+    if (!this.fresh.at && !this.locked && !this.entered) await new Promise<void>((ok) => { const done = () => { clearTimeout(t); this.bell.delete(done); signal.removeEventListener('abort', done); ok(); }, t = setTimeout(done, minutes * 60_000); this.bell.add(done); signal.addEventListener('abort', done, { once: true }); });
     if (signal.aborted) return ''; if (this.fresh.at && this.guard.on) await wait(2500); if (signal.aborted) return '';
     const f = this.fresh, parts = [f.keys ? `${f.keys} ${f.keys === 1 ? 'tecla apertada' : 'teclas apertadas'}` : '', f.mouse ? `${f.mouse} ${f.mouse === 1 ? 'tentativa' : 'tentativas'} com o mouse` : ''].filter(Boolean).join(' e '); this.fresh = { keys: 0, mouse: 0, at: 0 };
     const saw = f.at ? `Mexeram no computador às ${clock(f.at)}: ${parts}. ` : ''; if (!this.guard.on) { const w = this.ended || 'A guarda terminou.'; this.ended = ''; return saw + w; }
-    if (this.locked) { const l = this.locked; this.locked = 0; return `${saw}O Windows foi bloqueado na tela de senha às ${clock(l)}. Quem entrar com a senha termina a guarda.`; }
+    if (this.locked) { const l = this.locked; this.locked = 0; return `${saw}O Windows foi bloqueado na tela de senha às ${clock(l)}. A guarda continua.`; }
+    if (this.entered) { const l = this.entered; this.entered = 0; return `${saw}Alguém entrou com a senha do Windows às ${clock(l)}. O mouse e o teclado continuam travados.`; }
     return saw ? saw + 'Nada passou: o mouse e o teclado continuam travados.' : `Tudo quieto. Ninguém mexeu nos últimos ${minutes < 1 ? 'instantes' : `${Math.round(minutes)} min`}.`;
   }
 
@@ -99,7 +103,8 @@ export class Orders implements Hands {
     await wait(s.acao === 'ver' ? 0 : s.acao === 'esperar' ? 2500 : 700); return this.photo(`Restam ${Math.max(1, Math.round((c.until - Date.now()) / 60_000))} min.`);
   }
   controlEnd() { if (!this.control) return 'O mouse e o teclado já estavam com a pessoa.'; clearTimeout(this.controlTimer); this.control = null; this.last = null; this.d.stage.handsOff(false); this.d.log.info('Mouse e teclado devolvidos'); this.d.changed(); return 'Mouse e teclado devolvidos.'; }
-  /** Bloqueio, pausa ou saída. A guarda sobrevive ao bloqueio do Windows e só termina quando alguém entra com a senha. */
+  /** Bloqueio, pausa ou saída. A guarda sobrevive ao bloqueio do Windows. */
   halt(why: 'user' | 'lock' | 'quit') { this.controlEnd(); if (why !== 'lock') this.guardEnd(why === 'quit' ? 'O Nexus foi fechado.' : 'O Nexus foi pausado neste computador.'); else { this.cancelCountdown(); if (this.guard.on) { this.locked = Date.now(); this.ring(); } } }
-  unlocked() { if (this.guard.on) this.guardEnd('Alguém entrou com a senha do Windows neste computador e a guarda terminou.'); }
+  /** Saber a senha do Windows não libera: a segunda ordem vem do celular. */
+  unlocked() { if (this.guard.on) { this.entered = Date.now(); this.ring(); this.d.changed(); } }
 }

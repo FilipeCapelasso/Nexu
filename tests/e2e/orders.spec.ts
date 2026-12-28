@@ -35,7 +35,7 @@ test.describe('ordens do celular', () => {
     expect((await ask('vigiar_esperar', { minutos: 0.05 })).text).toContain('Tudo quieto'); const before = win ? cursor() : [];
     const wait = ask('vigiar_esperar', { minutos: 1 }); await r.panel.waitForTimeout(300); poke('mouse'); await expect.poll(async () => (await state(r.panel)).guard.mouse).toBeGreaterThan(0); if (win) expect(cursor()).toEqual(before);
     await expect.poll(() => r.avatar.evaluate(() => (window as any).__avatar.life.act), { timeout: 10_000 }).toBe('hold'); const at = await bounds(r.app); expect(at.x !== from.x || at.y !== from.y).toBe(true); expect(Math.abs(at.x + at.width / 2 - 420)).toBeLessThan(at.width / 2); await expect(r.avatar.locator('#tag')).toContainText('Solta o mouse!');
-    poke('key'); await expect.poll(async () => (await state(r.panel)).guard.keys).toBeGreaterThan(0); const n = r.app.windows().find((w) => w.url().includes('notice'))!; await expect(n.locator('strong')).toHaveText('Não pode mexer no teclado até a segunda ordem.'); await expect(n.locator('#card')).toHaveClass(/on/);
+    poke('key'); await expect.poll(async () => (await state(r.panel)).guard.keys).toBeGreaterThan(0); const n = r.app.windows().find((w) => w.url().includes('notice'))!; await expect(n.locator('strong')).toHaveText('Não pode mexer no teclado até a segunda ordem.'); await expect(n.locator('#card')).toHaveClass(/on/); await expect(n.locator('#card')).not.toContainText(/liberar|Ctrl|senha/i);
     expect((await wait).text).toMatch(/Mexeram no computador às .*mouse/); if (process.env.NEXUS_FOTOS) await n.screenshot({ path: path.join(process.env.NEXUS_FOTOS, 'aviso.png') });
     // O que foi digitado não aparece em lugar nenhum.
     expect(fs.readFileSync(path.join(r.data, 'logs/nexus.log'), 'utf8')).not.toMatch(/tecla:|vk|"key"/i);
@@ -54,9 +54,17 @@ test.describe('ordens do celular', () => {
     expect((await ask('vigiar_parar')).text).toContain('liberados'); expect((await state(r.panel)).guard.on).toBe(false); expect(r.app.windows().some((w) => w.url().includes('notice'))).toBe(false); if (win) { const a = cursor(); physical('mouse'); await expect.poll(cursor).not.toEqual(a); }
     await expect.poll(() => r.avatar.evaluate(() => (window as any).__avatar.life.act), { timeout: 15_000 }).toBe('none');
   });
-  test('pedida aqui: conta 6 segundos, e um clique desiste', async () => { await req(r.panel, 'chat.send', { text: 'fica de olho no computador', mode: 'auto' }); await expect.poll(async () => (await state(r.panel)).guard.countdown).toBeGreaterThan(0); await r.avatar.evaluate(() => (window as any).nexusAvatar.click()); await expect.poll(async () => (await state(r.panel)).guard.countdown).toBe(0); await r.panel.waitForTimeout(1300); expect((await state(r.panel)).guard.on).toBe(false); });
-  test('pausar termina a guarda e recusa ordens; desligar fecha o canal', async () => {
-    await ask('vigiar_iniciar'); await req(r.panel, 'app.pause', true); expect((await state(r.panel)).guard.on).toBe(false); expect((await ask('site_abrir', { endereco: 'exemplo.com' })).text).toContain('pausado'); await req(r.panel, 'app.pause', false);
+  test('de guarda, ninguém pausa, abre o painel ou solta com a senha do Windows', async () => {
+    await ask('vigiar_iniciar'); await req(r.panel, 'app.pause', true); const s = await state(r.panel); expect(s.paused).toBeFalsy(); expect(s.guard.on).toBe(true); await r.avatar.evaluate(() => (window as any).nexusAvatar.click()); await r.panel.waitForTimeout(400);
+    expect(await r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel'))!.isVisible())).toBe(false);
+    await r.app.evaluate(({ powerMonitor }) => { powerMonitor.emit('lock-screen'); powerMonitor.emit('unlock-screen'); }); expect((await state(r.panel)).guard.on).toBe(true); expect((await ask('vigiar_esperar', { minutos: 0.05 })).text).toContain('bloqueado'); expect((await ask('vigiar_esperar', { minutos: 0.05 })).text).toContain('continuam travados');
+    expect((await ask('vigiar_parar')).text).toContain('liberados');
+  });
+  test('pedida aqui: só com o celular pronto; conta 6 segundos, e um clique desiste', async () => {
+    if (!win) { await req(r.panel, 'chat.send', { text: 'fica de olho no computador', mode: 'auto' }); await expect.poll(async () => (await state(r.panel)).tasks[0]!.error).toContain('Ative antes as ordens do celular'); expect((await state(r.panel)).guard.countdown).toBe(0); await fetch(url, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }) }); }
+    await req(r.panel, 'chat.send', { text: 'fica de olho no computador', mode: 'auto' }); await expect.poll(async () => (await state(r.panel)).guard.countdown).toBeGreaterThan(0); await r.avatar.evaluate(() => (window as any).nexusAvatar.click()); await expect.poll(async () => (await state(r.panel)).guard.countdown).toBe(0); await r.panel.waitForTimeout(1300); expect((await state(r.panel)).guard.on).toBe(false); });
+  test('pausar recusa ordens; desligar fecha o canal', async () => {
+    await req(r.panel, 'app.pause', true); expect((await ask('site_abrir', { endereco: 'exemplo.com' })).text).toContain('pausado'); await req(r.panel, 'app.pause', false);
     await req(r.panel, 'central.set', false); expect((await state(r.panel)).central.phase).toBe('off'); await expect(fetch(url, { method: 'POST' })).rejects.toThrow();
   });
 });

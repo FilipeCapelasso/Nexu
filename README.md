@@ -39,7 +39,8 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 | Pedir uma ação | “abre o Chrome”, “pesquisa motos clássicas”, “organize meus Downloads por tipo” |
 | Voltar ao Claude | “abre o Claude” ou “abre o Claude Code”: volta para a aba já aberta e só cria outra se não achar |
 | Falar | Segure *Segure para falar*. Na primeira vez, baixe o módulo de voz em Ajustes (208 MB) |
-| Usar pelo celular | Aba Celular. Leia [docs/celular.md](docs/celular.md) |
+| Mandar ordens do celular | Aba Celular, *Ativar ordens do celular*. Leia [docs/celular.md](docs/celular.md) |
+| Vigiar o computador | “fica de olho no computador”, ou aba Celular, *Ficar de guarda agora*. Só uma ordem sua pelo celular libera |
 | Iniciar com o Windows | Ajustes, *Iniciar junto com o Windows* (ligado por *Ativar tudo*) |
 
 ## Pausar, sair e desinstalar
@@ -57,9 +58,9 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 
 ## O que funciona, o que é experimental e o que não existe
 
-**Funcional** (testado conforme o [relatório](docs/testes.md)): avatar e vida própria, painel, conversa, continuação de conversas do Claude Code, chamado por voz, ações liberadas com desfazer, abrir programas do menu Iniciar, pesquisar na web, volta à aba do Claude, avisos do Claude Code deste computador, histórico, memória opcional, pausa, início automático, instalador e atualização automática.
+**Funcional** (testado conforme o [relatório](docs/testes.md)): guarda do mouse e do teclado, avatar e vida própria, painel, conversa, continuação de conversas do Claude Code, chamado por voz, ações liberadas com desfazer, abrir programas do menu Iniciar, pesquisar na web, volta à aba do Claude, avisos do Claude Code deste computador, histórico, memória opcional, pausa, início automático, instalador e atualização automática.
 
-**Experimental** (feito, mas falta uma prova em uso real): Remote Control pelo celular e leitura das respostas em voz alta com a voz do Windows.
+**Experimental** (feito, mas falta uma prova em uso real): ordens do celular do começo ao fim, que dependem da sua conta e do seu aparelho, e leitura das respostas em voz alta com a voz do Windows.
 
 **Não existe, por limite da Anthropic:**
 - Ler os chats do `claude.ai` sozinho. Para procurar neles, importe a exportação oficial em Ajustes. Sem ela, o Nexus abre o Claude Desktop com um pedido pronto para procurar.

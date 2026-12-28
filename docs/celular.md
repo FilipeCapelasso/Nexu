@@ -1,30 +1,69 @@
-# Usar pelo celular
+# Mandar ordens do celular
 
-O acesso usa o **Remote Control oficial** do Claude Code. O Nexus só abre o console já configurado; não recebe comandos do celular, não abre portas e não guarda tokens.
+Você escreve no app Claude do celular, o Nexus confirma e faz no computador. O caminho é o **Remote Control oficial** do Claude Code, com a sua conta. O computador só faz conexões de saída: nenhuma porta fica aberta para a internet.
 
-> Este fluxo não foi testado de ponta a ponta, porque depende do seu login e do seu celular. Foi testado que o console abre com o comando certo e que o Nexus percebe quando ele fecha.
+> O caminho inteiro, do seu celular até o seu computador, só pode ser testado com o seu login. O que foi testado está no [relatório](testes.md).
 
 ## O que é preciso
 
 - Plano Pro, Max, Ultra, Team ou Enterprise. Chave de API não serve.
-- Claude Code instalado e com login feito no computador.
+- Claude Code 2.1.321 ou mais novo, com login feito no computador. Para atualizar: `claude update` no Terminal.
 - App Claude no celular, com a **mesma conta**.
-- Computador ligado, com internet e sem suspender.
+- Computador ligado, com internet e fora da tela de senha.
 
-## Parear
+## Ativar, uma vez só, na frente do computador
 
-1. No painel, aba **Celular**, use *Escolher a pasta e abrir*. Escolha uma pasta de projeto, não a sua pasta pessoal inteira: é nela que a sessão trabalha.
-2. Se o Claude Code perguntar algo no console, leia e responda.
-3. Com o console em foco, aperte a **barra de espaço** para mostrar o QR code.
-4. Aponte a câmera do celular. A sessão abre no app Claude com o nome `ClaudeNexus`.
+1. No painel, aba **Celular**, clique em *Ativar ordens do celular*.
+2. Abre uma janela preta do Claude Code. Na primeira vez ela pergunta se você confia na pasta `Nexus` e se quer ligar o Remote Control. Responda `y` e Enter nas duas.
+3. Aperte a **barra de espaço** nessa janela para ver o QR code e aponte a câmera do celular.
+4. No app Claude, em **Code**, aparece a sessão **Nexus**. É nela que você escreve. Não é um chat comum: chats comuns não alcançam o seu computador.
 
-## Encerrar
+Para o celular tocar quando ele precisar de você, digite `/config` em uma sessão do Claude Code no computador e ligue as notificações *push*.
 
-Feche a janela do console. A aba Celular volta a mostrar que está fechado. Se perder o celular, saia das sessões também nas configurações da sua conta do Claude.
+Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre quando a internet volta.
 
-## Limites
+## Exemplos
 
-- As permissões da sessão remota são as do Claude Code, e não as do Nexus. Leia cada pedido antes de aprovar pelo celular e não use modos que dispensam aprovação.
-- Bloquear a tela não encerra o console, mas suspender o computador interrompe a conexão. Se quiser, ligue *Não suspender enquanto o Remote Control estiver aberto*; o ajuste volta ao normal quando o console fecha.
-- Sem rede por cerca de 10 minutos, a sessão expira e é preciso abrir de novo.
-- As tarefas feitas pelo celular aparecem no app Claude, não no painel do Nexus.
+- “Fica de olho no meu computador e me avisa se alguém mexer.”
+- “Pesquisa em vários sites como este *(cole o link)* e separa ideias para o nosso projeto.”
+- “Acha a planilha de clientes e abre no computador.”
+- “Abre o Bloco de Notas e escreve um recado para quem estiver aí.”
+- “Pode liberar o computador.”
+
+As pesquisas ficam em `Documentos\Nexus\pesquisas`.
+
+## O que ele pode fazer
+
+| Na hora | Só com o seu toque em *Permitir*, no celular | Nunca |
+|---|---|---|
+| Ver o estado do computador | Tirar foto da tela | Usar o terminal |
+| Abrir programas, sites, pastas e arquivos | Usar o mouse e o teclado, por até 30 minutos | Passar pela tela de senha |
+| Procurar arquivos pelo nome e organizar pastas | Terminar a guarda | Olhar ou mexer com uma janela de banco, pagamento ou senhas à vista |
+| Pesquisar na web e salvar em `pesquisas` | Ler ou mudar outros arquivos | Digitar em terminal, Executar ou editor do registro |
+| Mostrar um texto na tela e falar em voz alta | | |
+| Começar a guarda e contar tentativas | | |
+
+A proteção de bancos e senhas olha o título das janelas. É uma ajuda, não uma garantia: feche o que for sensível antes de sair.
+
+A foto da tela vai para o Claude, como qualquer imagem que você manda numa conversa. Para desligar isso de vez, use *Deixar o celular pedir a tela, o mouse e o teclado*, na aba Celular.
+
+## Guarda
+
+O mouse e o teclado físicos param de funcionar. Quem mexe no mouse vê o Nexus correr e segurar o cursor. Quem digita vê o aviso “Não pode mexer no teclado até a segunda ordem.” No celular, chega o horário e o número de tentativas, nunca o que foi digitado.
+
+**Só uma ordem sua pelo celular libera:** mande “pode liberar” e toque em Permitir. Se o Nexus estiver no meio de uma espera, pode levar até 5 minutos; tocar em parar e mandar de novo é imediato.
+
+Durante a guarda, o painel some, o Nexus não atende por voz e não dá para pausar nem fechar o programa pelo computador. Por isso ela só começa com as ordens do celular prontas.
+
+Tenha também uma senha no Windows. A guarda cuida do mouse e do teclado; quem protege os arquivos é a senha.
+
+## Desligar
+
+Aba Celular, *Desligar ordens do celular*. Se perder o celular, saia das sessões também nas configurações da sua conta do Claude.
+
+## Outros limites
+
+- Com o Windows na tela de senha, nada funciona até alguém entrar. O Nexus evita que o computador suspenda, mas não que ele peça senha se você configurou assim.
+- Sem internet por cerca de 10 minutos, o canal fecha. O Nexus abre outro quando ela volta, e no celular aparece uma sessão nova.
+- Vigiar e pesquisar por horas consome o limite do seu plano.
+- *Programar pelo celular*, no fim da aba, abre outra sessão em uma pasta de projeto. Nela valem as permissões normais do Claude Code.

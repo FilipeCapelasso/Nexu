@@ -32,7 +32,7 @@ Painel (React)      ─┘                          ├─ Claude Code oficial (
 
 - Janelas com `sandbox`, `contextIsolation`, sem Node, sem navegação externa e com CSP que bloqueia rede e `eval`.
 - A janela do avatar não tem canal para aprovar nem executar.
-- Não existe operação de shell. O único uso do `cmd.exe` abre um console visível com dois comandos fixos: `claude auth login` e `claude remote-control`.
+- Não existe operação de shell. O único uso do `cmd.exe` abre um console visível com comandos fixos: `claude auth login` e `claude remote-control`.
 - Nenhuma porta de rede é aberta.
 - Executável com fusíveis do Electron travados e verificação de integridade do pacote.
 - Registros sem o texto das conversas e com segredos mascarados.

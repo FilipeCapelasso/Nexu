@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.3.0",
+    "itens": [
+      "Ordens pelo celular: escreva no app Claude, de qualquer lugar, e o Nexus confirma e faz no computador",
+      "Guarda: trava o mouse e o teclado até segunda ordem; se alguém mexe, ele corre até o mouse e segura",
+      "Quem digita durante a guarda recebe na tela o aviso “Não pode mexer no teclado até a segunda ordem.”",
+      "Pesquisa longa em vários sites a partir de um link, com as ideias salvas na pasta Nexus dos seus Documentos",
+      "Procura arquivos pelo nome, abre pastas, programas e sites a distância",
+      "Com o seu toque em Permitir no celular, vê a tela e usa o mouse e o teclado"
+    ]
+  },
+  {
     "versao": "0.2.1",
     "itens": [
       "Corrige o erro “Cannot find module ./src/koffi/index.cjs” ao clicar no avatar ou voltar para uma janela",
