@@ -16,6 +16,7 @@ export interface Platform {
   focusWindow: (title: string) => Promise<string | null>;
   openClaude: (target: 'tab' | 'chat' | 'code' | 'desktop') => Promise<string>;
   openUrl: (url: string) => Promise<void>;
+  startGuard: () => Promise<string>;
 }
 export const START_APP = 'shell:AppsFolder\\';
 export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
@@ -112,6 +113,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
       }
       case 'web.search': return { plan: plan(`Pesquisar “${op.query}”`, 'Google, no seu navegador', 'Envia só o texto da pesquisa.'), run: async () => { await platform.openUrl(searchUrl(op.query)); return { text: `Pesquisa por “${op.query}” aberta no navegador.` }; } };
       case 'web.open': { const host = new URL(op.url).host; return { plan: plan(`Abrir ${host}`, op.url, 'Abre a página no seu navegador.'), run: async () => { await platform.openUrl(op.url); return { text: `${host} aberto no navegador.` }; } }; }
+      case 'guard.start': return { plan: plan('Ficar de guarda', 'Mouse e teclado deste computador', 'Trava o mouse e o teclado até segunda ordem.'), run: async () => ({ text: await platform.startGuard() }) };
       case 'claude.open': return { plan: plan(CLAUDE[op.target], op.target === 'desktop' ? 'Claude Desktop' : 'https://claude.ai', 'Abre um programa seu. Nada é enviado.'), run: async () => ({ text: await platform.openClaude(op.target) }) };
     }
   };
@@ -129,6 +131,7 @@ export function describe(op: Operation, apps: AppEntry[]): string {
     case 'folder.undo': return 'Desfazer organização';
     case 'document.create': return `Criar ${op.name}.${op.ext}`;
     case 'claude.open': return CLAUDE[op.target];
+    case 'guard.start': return 'Ficar de guarda';
     case 'web.search': return `Pesquisar “${op.query}”`;
     case 'web.open': return `Abrir ${new URL(op.url).host}`;
   }

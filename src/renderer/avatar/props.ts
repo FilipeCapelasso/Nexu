@@ -51,12 +51,14 @@ export class Props {
   private drawTab(p: Pane, i: number) { const x = p.x; p.frame(''); x.fillStyle = [GOLD, LINE, '#a8b9ff', '#8df0c4'][i]!; if (i % 2) { rr(x, 30, 88, 130, 140, 12); x.fill(); x.fillStyle = SOFT; for (let k = 0; k < 4; k++) { rr(x, 180, 92 + k * 34, 150 - k * 22, 14, 7); x.fill(); } } else { rr(x, 30, 88, 300, 56, 12); x.fill(); x.fillStyle = SOFT; for (let k = 0; k < 3; k++) { rr(x, 30, 162 + k * 28, 300 - k * 60, 13, 6); x.fill(); } } p.tex.needsUpdate = true; }
   /** side: lado do corpo em que os objetos aparecem (1 = direita da imagem). */
   update(act: Activity, side: number, t: number, dt: number, text: string) {
-    const own = act === 'screen' || act === 'tabs' || act === 'search' || act === 'files' || act === 'sleep' ? act : 'none';
+    const own = act === 'screen' || act === 'tabs' || act === 'search' || act === 'files' || act === 'sleep' || act === 'guard' ? act : 'none';
     if (own !== this.act) { if (this.k > 0.03) { this.k = Math.max(0, this.k - dt * 5); } else { this.act = own; this.since = t; this.lastDraw = 0; if (own === 'tabs') this.tabs.forEach((p, i) => this.drawTab(p, i)); } }
     else this.k = own === 'none' ? 0 : Math.min(1, this.k + dt * 2.6);
     const a = this.act, u = t - this.since, k = ease(this.k), fresh = t - this.lastDraw > 1 / 14; if (fresh) this.lastDraw = t;
     for (const p of [this.main, this.bar, ...this.tabs, ...this.folders, ...this.sheets, ...this.zs]) if (p.show) p.set(0);
-    this.lens.visible = a === 'search' && k > 0.05; if (a === 'none') return;
+    this.lens.visible = (a === 'search' || a === 'guard') && k > 0.05; if (act === 'hold') this.focus.set(0.95 * side, 0.02, 0.8); if (a === 'none') return;
+    // Ronda: a lupa varre a tela de um lado a outro, com paradas.
+    if (a === 'guard') { const v = Math.sin(t * 0.8), sx = 1.02 + Math.sign(v) * Math.pow(Math.abs(v), 0.5) * 0.3, sy = 0.42 + Math.sin(t * 1.9) * 0.07; this.lens.position.set(sx * side, sy, 0.78); this.lens.rotation.set(0, -0.35 * side, 0.5 * side); this.lens.scale.setScalar(k * 1.25); this.focus.set(sx * side, sy, 0.75); return; }
     const at = (p: Pane, x: number, y: number, z: number, ry: number) => { p.mesh.position.set(x * side, y, z); p.mesh.rotation.set(0, ry * side, 0); };
     if (a === 'screen') { if (fresh) this.drawScreen(u); at(this.main, 1.5, 0.28 + Math.sin(t * 1.1) * 0.02, 0.5, -0.42); this.main.set(k); this.focus.set(1.35 * side, 0.2 + Math.sin(u * 1.7) * 0.16, 0.6); }
     if (a === 'search') { if (fresh) this.drawSearch(u, text || 'como melhorar o dia'); at(this.bar, 1.5, 0.28 + Math.sin(t * 1.1) * 0.02, 0.5, -0.42); this.bar.set(k); const v = u % 7, sx = 1.42 + Math.sin(v * 1.6) * 0.26, sy = 0.24 - Math.min(1, Math.max(0, v - 1.6) / 2.4) * 0.34 + Math.sin(v * 2.3) * 0.05; this.lens.position.set(sx * side, sy, 0.74); this.lens.rotation.set(0, -0.35 * side, 0.5 * side); this.lens.scale.setScalar(k); this.focus.set(sx * side, sy, 0.7); }

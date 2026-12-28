@@ -4,6 +4,8 @@ import type { Activity, Life } from '../shared/contract';
 
 interface Deps { window: () => BrowserWindow | null; size: () => { width: number; height: number }; home: () => { x: number; y: number }; idle: () => number; allowed: () => boolean; /** Ouvindo, falando ou trabalhando: fica onde está, prestando atenção. */ occupied: () => boolean; canFly: () => boolean; send: (l: Life) => void }
 type Pt = { x: number; y: number };
+/** Onde ficam as mãos fechadas, em alturas de janela: a partir do centro na horizontal e do topo na vertical. */
+export const HAND = { x: 0.158, y: 0.545 };
 const SHOW: Activity[] = ['screen', 'tabs', 'search', 'files', 'dance', 'wave'];
 const QUERIES = ['ideias para o fim de semana', 'como as abelhas dançam', 'receita de pão de queijo', 'mapa das estrelas de hoje', 'motos clássicas', 'música para relaxar', 'por que o céu é azul'];
 export class LifeEngine {
@@ -15,14 +17,28 @@ export class LifeEngine {
   /** As telas de luz abrem para o lado com mais espaço. */
   private side() { const w = this.d.window(); if (!w) return -1; const b = w.getBounds(), a = screen.getDisplayMatching(b).workArea; return b.x + b.width / 2 > a.x + a.width / 2 ? -1 : 1; }
   /** Interrompe tudo e assume a posição atual, por exemplo quando a pessoa arrasta o avatar. */
-  release() { this.halt(); this.away = false; this.until = 0; this.set({ act: 'none', vx: 0, vy: 0 }); }
+  release() { if (this.guarding) return; this.halt(); this.away = false; this.until = 0; this.set({ act: 'none', vx: 0, vy: 0 }); }
   /** Chamaram pelo nome: fica onde está e presta atenção. */
-  attend() { this.halt(); this.until = Date.now() + 8000; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); }
+  attend() { if (this.guarding) return; this.halt(); this.until = Date.now() + 8000; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); }
+  private guarding = false; private holdUntil = 0; private rounds = 0;
+  /** De guarda, a vida própria para: ele fica no posto, faz ronda e corre quando alguém mexe. */
+  guard(on: boolean) { this.halt(); this.home = false; this.guarding = on; this.holdUntil = 0; this.away = true; if (on) { this.rounds = Date.now() + 9000; this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() }); } else this.goHome(); }
+  /** Corre até o cursor e fecha as mãos nele. Os números são o ponto entre as duas mãos na pose “hold”. */
+  grab() {
+    const w = this.d.window(); if (!w || !this.guarding) return; const first = this.holdUntil < Date.now(); this.holdUntil = Date.now() + 3500; if (!first && (this.fly || this.life.act === 'hold')) return;
+    const p = screen.getCursorScreenPoint(), s = this.d.size(), a = screen.getDisplayNearestPoint(p).workArea, side = p.x > a.x + a.width / 2 ? 1 : -1;
+    this.goTo({ x: p.x - s.width / 2 - side * HAND.x * s.height, y: p.y - HAND.y * s.height }, () => { this.holdUntil = Date.now() + 3500; this.set({ act: 'hold', vx: 0, vy: 0, side }); }, 1, 480);
+  }
   private halt() { if (this.flyTimer) clearInterval(this.flyTimer); this.flyTimer = null; this.fly = null; }
   private near(px: number) { const w = this.d.window(); if (!w) return false; const b = w.getBounds(), p = screen.getCursorScreenPoint(); return Math.hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) < px; }
 
   private tick() {
-    const w = this.d.window(); if (!w?.isVisible()) return; const now = Date.now(), idle = this.d.idle(), ok = this.d.allowed();
+    const w = this.d.window(); if (!w?.isVisible()) return; const now = Date.now();
+    if (this.guarding) {
+      if (this.fly || now < this.holdUntil || (this.life.act !== 'hold' && (now < this.rounds || !this.d.canFly()))) return; this.rounds = now + 14_000 + Math.random() * 10_000;
+      this.goTo(this.spot(), () => this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() })); return;
+    }
+    const idle = this.d.idle(), ok = this.d.allowed();
     if (ok && this.d.occupied()) { this.halt(); this.home = false; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); return; }
     if (!ok) { if (this.away) { if (!this.fly || !this.home) this.goHome(); } else if (this.life.act !== 'none') { this.halt(); this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); } else this.set({ side: this.side() }); return; }
     if (idle < 1.5) {
@@ -47,11 +63,11 @@ export class LifeEngine {
   }
   private home = false;
   private goHome() { this.home = true; this.goTo(this.d.home(), () => { this.away = false; this.home = false; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); }, 1.9); }
-  private goTo(to: Pt, then: () => void, speed = 1) {
+  private goTo(to: Pt, then: () => void, speed = 1, ms = 0) {
     const w = this.d.window(); if (!w) return; const { x, y } = w.getBounds(), dist = Math.hypot(to.x - x, to.y - y); this.halt();
     if (!this.d.canFly() || dist < 6) { if (dist >= 6 && this.away) w.setBounds({ ...this.d.size(), x: Math.round(to.x), y: Math.round(to.y) }); then(); return; }
     this.away = true; const a = { x, y }, lift = Math.min(170, dist * 0.22) * (Math.random() < 0.8 ? -1 : 1);
-    this.fly = { a, b: { x: (x + to.x) / 2 + (Math.random() - 0.5) * dist * 0.18, y: (y + to.y) / 2 + lift }, c: to, t0: Date.now(), ms: Math.min(5200, Math.max(900, dist * 3.6)) / speed, then };
+    this.fly = { a, b: { x: (x + to.x) / 2 + (Math.random() - 0.5) * dist * 0.18, y: (y + to.y) / 2 + lift }, c: to, t0: Date.now(), ms: ms ? Math.min(ms, 160 + dist) : Math.min(5200, Math.max(900, dist * 3.6)) / speed, then };
     const size = this.d.size(); let last = a;
     this.flyTimer = setInterval(() => {
       const f = this.fly, win = this.d.window(); if (!f || !win || win.isDestroyed()) { this.halt(); return; }

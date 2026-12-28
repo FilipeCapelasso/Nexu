@@ -4,7 +4,7 @@ export interface Look {
   glow: string; open: number; happy: number; slant: number; wide: number; smile: number; mouth: number; mouthW: number; blush: number;
   tilt: number; pitch: number; ears: number; gaze: 'cursor' | 'user' | 'up' | 'down' | 'none' | 'prop'; bob: number; pulse: number; motes: number; hands: Hands; act: Activity;
 }
-export type Hands = 'rest' | 'ear' | 'chin' | 'type' | 'raise' | 'cheer' | 'sad' | 'sleep' | 'wave' | 'fly' | 'swipe' | 'tap' | 'lens' | 'sort';
+export type Hands = 'rest' | 'ear' | 'chin' | 'type' | 'raise' | 'cheer' | 'sad' | 'sleep' | 'wave' | 'fly' | 'swipe' | 'tap' | 'lens' | 'sort' | 'hold';
 const base: Look = { glow: '#ffd27a', open: 0.92, happy: 0, slant: 0, wide: 1, smile: 0.5, mouth: 0, mouthW: 0.5, blush: 0.25, tilt: 0, pitch: 0, ears: 0, gaze: 'cursor', bob: 1, pulse: 0.2, motes: 0.1, hands: 'rest', act: 'none' };
 const L = (p: Partial<Look>): Look => ({ ...base, ...p });
 export const LOOKS: Record<AvatarState, Look> = {
@@ -28,5 +28,7 @@ export const ACTS: Record<Exclude<Activity, 'none'>, Partial<Look>> = {
   files: { glow: '#ffd27a', hands: 'sort', gaze: 'prop', smile: 0.6 },
   sleep: { open: 0, hands: 'sleep', tilt: 0.16, pitch: -0.2, ears: -0.7, gaze: 'none', smile: 0.25, mouthW: 0.25, pulse: 0, motes: 0, bob: 0.7 },
   wave: { hands: 'wave', happy: 1, smile: 1, mouth: 0.35, blush: 0.8, gaze: 'user', ears: 0.7 },
+  guard: { glow: '#ffb03b', hands: 'lens', gaze: 'prop', open: 1, wide: 1.06, slant: 0.2, smile: 0.15, ears: 0.4, pulse: 0.7, motes: 0.1 },
+  hold: { glow: '#ffb03b', hands: 'hold', gaze: 'prop', open: 1, wide: 1.1, slant: 0.42, smile: -0.35, mouth: 0.18, mouthW: 0.3, ears: -0.5, pulse: 1, motes: 0.6 },
   dance: { hands: 'cheer', happy: 1, smile: 1, mouth: 0.5, blush: 0.8, gaze: 'user', ears: 0.6, motes: 1 },
 };

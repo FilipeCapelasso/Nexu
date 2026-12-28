@@ -26,10 +26,10 @@ export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return out;
 }
 
-export function run(file: string, args: string[], timeoutMs = 15_000): Promise<{ code: number | null; out: string }> {
+export function run(file: string, args: string[], timeoutMs = 15_000, cwd?: string): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve) => {
     let out = '';
-    const c = spawn(file, args, { env: childEnv(process.env), windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], shell: false });
+    const c = spawn(file, args, { env: childEnv(process.env), windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], shell: false, ...(cwd ? { cwd } : {}) });
     const t = setTimeout(() => c.kill(), timeoutMs);
     c.stdout!.on('data', (d) => { if (out.length < 200_000) out += d; });
     c.on('error', () => { clearTimeout(t); resolve({ code: null, out: '' }); });
@@ -51,6 +51,7 @@ Responda em português do Brasil. "reply" é uma frase curta dizendo o que você
 {"op":"file.open","path":CAMINHO} {"op":"folder.organize","path":PASTA,"mode":"type"|"month"}
 {"op":"document.create","folder":PASTA,"name":NOME,"ext":"md"|"txt"|"html"|"csv","content":TEXTO} {"op":"claude.open","target":"chat"|"code"|"desktop"}
 {"op":"web.search","query":TEXTO} {"op":"web.open","url":ENDEREÇO_HTTPS}
+{"op":"guard.start"} (trava o mouse e o teclado até segunda ordem)
 Use apenas programas e pastas desta lista. Se o pedido não couber, devolva "operations":[] e explique em "reply" o que falta.
 Programas: ${JSON.stringify(ctx.apps.map((a) => ({ id: a.id, nome: a.name })))}
 Pastas: ${JSON.stringify(ctx.folders)}`;
@@ -59,7 +60,7 @@ Pastas: ${JSON.stringify(ctx.folders)}`;
 export const PROPOSAL_JSON_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['reply', 'operations'],
   properties: { reply: { type: 'string' }, operations: { type: 'array', maxItems: 5, items: { type: 'object', required: ['op'], properties: {
-    op: { type: 'string', enum: ['apps.list', 'app.open', 'window.list', 'window.focus', 'file.open', 'folder.organize', 'document.create', 'claude.open', 'web.search', 'web.open'] },
+    op: { type: 'string', enum: ['apps.list', 'app.open', 'window.list', 'window.focus', 'file.open', 'folder.organize', 'document.create', 'claude.open', 'web.search', 'web.open', 'guard.start'] },
     appId: { type: 'string' }, title: { type: 'string' }, path: { type: 'string' }, mode: { type: 'string', enum: ['type', 'month'] },
     folder: { type: 'string' }, name: { type: 'string' }, ext: { type: 'string', enum: ['md', 'txt', 'html', 'csv'] }, content: { type: 'string' }, target: { type: 'string', enum: ['tab', 'chat', 'code', 'desktop'] }, query: { type: 'string' }, url: { type: 'string' },
   }, additionalProperties: false } } },

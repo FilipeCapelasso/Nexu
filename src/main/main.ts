@@ -38,7 +38,24 @@ const prefs = (name: string): Electron.WebPreferences => ({ preload: path.join(d
 
 /** A janela é mais larga que o corpo: sobra espaço para o cachecol e para as telas de luz. */
 const dims = (s: number) => { const height = Math.round(s * 1.5); return { width: Math.round(height * 1.3), height }; };
-let life: LifeEngine;
+let life: LifeEngine, notice: BrowserWindow | null = null, handsOff = false;
+/** Aviso da guarda: aparece no canto da tela em que o cursor está. */
+function createNotice() {
+  const w = (notice = new BrowserWindow({ width: 440, height: 158, title: 'Aviso do Nexus', transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: true, backgroundColor: '#00000000', webPreferences: prefs('notice.cjs') }));
+  w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, 'screen-saver'); w.on('closed', () => { if (notice === w) notice = null; }); void w.loadURL(`${ORIGIN}/notice.html`);
+}
+const stage = {
+  guard(on: boolean) {
+    if (on && !notice) createNotice(); if (!on) { notice?.destroy(); notice = null; }
+    if (!avatar) return; if (on) { avatar.setAlwaysOnTop(true, 'screen-saver'); if (!avatar.isVisible()) avatar.showInactive(); } else { avatar.setAlwaysOnTop(ctl.store.settings().alwaysOnTop); if (ctl.store.meta('oculto') === '1') avatar.hide(); } life.guard(on);
+  },
+  grab() { life.grab(); },
+  notice(text: string) {
+    const w = notice; if (!w || w.isDestroyed()) return; const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; w.setBounds({ x: a.x + a.width - 440, y: a.y + a.height - 158, width: 440, height: 158 }); if (!w.isVisible()) w.showInactive();
+    const send = () => { if (!w.isDestroyed()) w.webContents.send('nexus:notice', { text, since: new Date(ctl.orders.guard.since ?? Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); }; if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+  },
+  handsOff(on: boolean) { handsOff = on; if (process.platform === 'win32') avatar?.setIgnoreMouseEvents(true, { forward: !on }); },
+};
 function keepVisible(b: Electron.Rectangle): Electron.Rectangle {
   const a = screen.getDisplayMatching(b).workArea;
   return { ...b, x: Math.round(Math.min(Math.max(b.x, a.x - b.width * 0.3), a.x + a.width - b.width * 0.7)), y: Math.round(Math.min(Math.max(b.y, a.y - b.height * 0.2), a.y + a.height - b.height * 0.6)) };
@@ -120,7 +137,7 @@ function wireAvatar() {
   const on = (ch: string, f: (v: unknown) => void) => ipcMain.on(ch, (e, v) => { if (roleOf(e) === 'avatar') f(v); });
   on('avatar:click', () => ctl.click());
   on('avatar:menu', () => { if (avatar) menu().popup({ window: avatar }); });
-  on('avatar:hit', (v) => { if (process.platform === 'win32' && !drag) avatar?.setIgnoreMouseEvents(v !== true, { forward: true }); });
+  on('avatar:hit', (v) => { if (process.platform === 'win32' && !drag && !handsOff) avatar?.setIgnoreMouseEvents(v !== true, { forward: true }); });
   on('avatar:wheel', (v) => { if (typeof v !== 'number' || !Number.isFinite(v)) return; const s = Math.round(Math.min(520, Math.max(140, ctl.store.settings().avatarSize + Math.sign(v) * -20))); ctl.store.setSettings({ avatarSize: s }); settingsChanged(); ctl.changed(); });
   let anchor = { dx: 0, dy: 0 };
   // O ponto de pega vem do próprio clique: lido aqui, com o computador ocupado, o cursor já teria andado.
@@ -168,8 +185,8 @@ void app.whenReady().then(() => {
   const micOk = (wc: Electron.WebContents | null, perm: string, types?: readonly string[]) => perm === 'media' && wc === panel?.webContents && !(types ?? []).includes('video');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(micOk(wc, perm, (d as { mediaTypes?: string[] }).mediaTypes)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, _o, d) => micOk(wc, perm, d.mediaType ? [d.mediaType] : []));
-  const res = { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') };
-  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), res);
+  const res = { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs'), guardWorker: path.join(dist, 'main', 'guard-worker.cjs') };
+  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, stage, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), res);
   // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.
   if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
   nativeTheme.themeSource = ctl.store.settings().theme;
@@ -179,7 +196,7 @@ void app.whenReady().then(() => {
   life = new LifeEngine({ window: () => avatar, size: () => dims(ctl.store.settings().avatarSize), home: () => home, idle: () => (!app.isPackaged && process.env.NEXUS_TEST_IDLE ? Number(fs.readFileSync(process.env.NEXUS_TEST_IDLE, 'utf8')) : powerMonitor.getSystemIdleTime()),
     allowed: () => ctl.store.settings().livingMode && !ctl.store.settings().economy && !ctl.isPaused && !drag && !userBusy(), occupied: () => !ctl.isIdle, canFly: () => !still(), send: (l) => avatar?.webContents.send('nexus:life', l) });
   tray = new Tray(icon().resize({ width: 32, height: 32 })); tray.on('click', () => openPanel()); rebuildTray();
-  powerMonitor.on('lock-screen', () => ctl.setPaused(true, 'lock')); powerMonitor.on('unlock-screen', () => ctl.setPaused(false, 'lock'));
+  powerMonitor.on('lock-screen', () => ctl.setPaused(true, 'lock')); powerMonitor.on('unlock-screen', () => { ctl.setPaused(false, 'lock'); ctl.orders.unlocked(); });
   powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });
   for (const ev of ['display-removed', 'display-metrics-changed'] as const) screen.on(ev as 'display-removed', () => { if (!drag) settle(); });
   nativeTheme.on('updated', () => { try { panel?.setTitleBarOverlay(overlay()); } catch { /* não existe em todas as plataformas */ } });

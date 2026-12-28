@@ -1,0 +1,59 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { answer, GUIDE, httpsUrl, sessionSettings, StepSchema, TOOLS, type Hands } from '../../src/core/tools';
+import { findFiles, listFolder } from '../../src/core/explore';
+import { quickIntent } from '../../src/core/intent';
+import { lookProblem, touchProblem } from '../../src/core/sensitive';
+import { Bridge } from '../../src/main/bridge';
+import { centralCommand } from '../../src/main/console';
+import { keyInput, keyList, mouseInput, textList } from '../../src/main/input';
+
+const hands = () => ({ apps: () => [{ id: 'a1', name: 'Bloco de Notas', path: 'x' }], run: vi.fn(async () => 'feito'), status: () => 'tudo certo', find: vi.fn(), list: vi.fn(), guardStart: vi.fn(async () => 'de guarda'), guardStop: vi.fn(() => 'livre'), guardWait: vi.fn(async () => 'quieto'), look: vi.fn(async () => ({ data: 'AAAA', mimeType: 'image/jpeg', note: 'tela' })), controlStart: vi.fn(), controlStep: vi.fn(), controlEnd: () => 'ok', say: () => 'ok' }) as unknown as Hands & Record<string, any>;
+const sig = new AbortController().signal; const call = (h: Hands, name: string, args: unknown = {}) => answer({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, h, '1', sig) as Promise<any>;
+
+describe('ferramentas das ordens do celular', () => {
+  it('não há terminal, comando livre nem exclusão', () => { expect(Object.keys(TOOLS).filter((k) => /shell|comando|terminal|exec|apagar|excluir|delet|senha/i.test(k))).toEqual([]); });
+  it('o que é sensível pergunta no celular; o terminal é negado', () => {
+    const { allow, deny } = sessionSettings().permissions; for (const n of ['tela_olhar', 'controle_assumir', 'vigiar_parar']) expect(allow).not.toContain(`mcp__nexus__${n}`);
+    for (const n of ['programa_abrir', 'vigiar_iniciar', 'controle_usar']) expect(allow).toContain(`mcp__nexus__${n}`); expect(deny).toEqual(expect.arrayContaining(['Bash', 'PowerShell'])); expect(allow.some((a) => /\*$/.test(a) && a.startsWith('mcp'))).toBe(false);
+  });
+  it('conversa o protocolo e lista esquemas fechados', async () => {
+    const h = hands(); expect(((await answer({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, h, '1', sig)) as any).result.protocolVersion).toBe('2025-06-18'); expect(await answer({ jsonrpc: '2.0', method: 'notifications/initialized' }, h, '1', sig)).toBeNull();
+    const { tools } = ((await answer({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, h, '1', sig)) as any).result; expect(tools).toHaveLength(Object.keys(TOOLS).length); for (const t of tools) expect(t.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
+  });
+  it('abre programa pelo nome, recusa dados a mais e devolve imagem', async () => {
+    const h = hands(); expect((await call(h, 'programa_abrir', { nome: 'bloco de notas' })).result.content[0].text).toBe('feito'); expect(h.run).toHaveBeenCalledWith({ op: 'app.open', appId: 'a1' });
+    expect((await call(h, 'programa_abrir', { nome: 'xyzw' })).result.isError).toBe(true); expect((await call(h, 'programa_abrir', { nome: 'bloco', cmd: 'x' })).result.isError).toBe(true); expect((await call(h, 'constructor')).error).toBeTruthy(); expect((await call(h, 'tela_olhar')).result.content[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+  });
+  it('endereços: só https comum', () => { expect(httpsUrl('exemplo.com/a')).toBe('https://exemplo.com/a'); expect(httpsUrl('http://exemplo.com')).toBe('https://exemplo.com/'); for (const u of ['file:///c:/x', 'javascript:alert(1)', 'https://a:b@c.com']) expect(() => httpsUrl(u)).toThrow(); });
+  it('teclas livres não passam', () => { expect(StepSchema.safeParse({ acao: 'tecla', tecla: 'win+r' }).success).toBe(false); expect(StepSchema.safeParse({ acao: 'tecla', tecla: 'ctrl+s' }).success).toBe(true); });
+  it('o guia cita só ferramentas que existem', () => { for (const n of GUIDE.match(/\b(vigiar|controle|avatar|tela)_[a-z_]+/g)!) expect(Object.keys(TOOLS)).toContain(n); });
+});
+describe('ponte local', () => {
+  let b: Bridge; const seen: string[] = []; const h = hands(); beforeAll(async () => { b = new Bridge({ token: 'segredo', version: '1', hands: h, seen: (m, t) => seen.push(t ?? m), warn: () => {} }); await b.start(0); }); afterAll(() => b.stop());
+  const post = (o: { auth?: string; origin?: string; body?: string; path?: string } = {}) => fetch(b.url.replace('/mcp', o.path ?? '/mcp'), { method: 'POST', headers: { authorization: o.auth ?? 'Bearer segredo', 'content-type': 'application/json', ...(o.origin ? { origin: o.origin } : {}) }, body: o.body ?? JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) });
+  it('só atende com a senha e fora do navegador', async () => { expect((await post()).status).toBe(200); expect((await post({ auth: 'Bearer outra' })).status).toBe(401); expect((await post({ auth: '' })).status).toBe(401); expect((await post({ origin: 'https://mau.com' })).status).toBe(403); expect((await post({ path: '/x' })).status).toBe(404); expect((await post({ body: '{' })).status).toBe(400); expect((await fetch(b.url, { headers: { authorization: 'Bearer segredo' } })).status).toBe(405); });
+  it('recusa pedido grande', async () => { const r = await post({ body: 'x'.repeat(1_100_000) }).then((x) => x.status, () => 413); expect(r).toBe(413); });
+  it('a espera da guarda chega como fluxo', async () => { const r = await post({ body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'vigiar_esperar', arguments: { minutos: 1 } } }) }); expect(r.headers.get('content-type')).toContain('text/event-stream'); expect(await r.text()).toMatch(/event: message\ndata: .*"id":7.*quieto/); });
+});
+describe('janelas privadas e terminais', () => {
+  const w = (title: string, app = 'chrome.exe', min = false) => ({ title, app, min });
+  it.each(['Nubank - Internet Banking', 'Itaú | Conta', 'Banco do Brasil - Edge', 'Mercado Pago', 'Checkout - Loja', 'Bitwarden'])('não olha: %s', (t) => { expect(lookProblem([w('Notas'), w(t)])).toBeTruthy(); expect(lookProblem([w(t, 'chrome.exe', true)])).toBeNull(); });
+  it.each(['Banco de dados - Supabase', 'Itaúnas - Google', 'Planilha de clientes', 'Pesquisa'])('olha: %s', (t) => expect(lookProblem([w(t)])).toBeNull());
+  it('não digita em terminal nem na caixa Executar', () => { for (const x of [w('x', 'powershell.exe'), w('x', 'WindowsTerminal.exe'), w('Executar', 'explorer.exe'), w('x', 'regedit.exe')]) expect(touchProblem(x, [x])).toBeTruthy(); expect(touchProblem(w('Bloco', 'notepad.exe'), [])).toBeNull(); });
+});
+describe('mouse e teclado', () => {
+  it('estruturas do Windows de 40 bytes com a marca do Nexus', () => { const k = keyInput(0, 0xe7, 4), m = mouseInput(0x800, -120); expect([k.length, k.readUInt32LE(0), k.readUInt16LE(10), k.readUInt32LE(12), k.readUInt32LE(24)]).toEqual([40, 1, 0xe7, 4, 0x4e585553]); expect([m.length, m.readUInt32LE(0), m.readInt32LE(16), m.readUInt32LE(20), m.readUInt32LE(32)]).toEqual([40, 0, -120, 0x800, 0x4e585553]); });
+  it('atalho aperta em ordem e solta ao contrário; texto vira pares', () => { expect(keyList('ctrl+s').map((b) => [b.readUInt16LE(8), b.readUInt32LE(12)])).toEqual([[17, 0], [83, 0], [83, 2], [17, 2]]); expect(textList('ç\n')).toHaveLength(4); });
+});
+describe('pedidos de guarda', () => {
+  it.each(['fica de olho no meu computador', 'Vigia o PC', 'vigia aí', 'trava o mouse e o teclado', 'bloqueia o teclado', 'ninguém mexe no computador até eu voltar', 'fique de guarda'])('entende: %s', (t) => expect(quickIntent(t, [])).toEqual({ op: 'guard.start' }));
+  it.each(['fica de olho no preço do dólar', 'como travar o mouse?', 'vigia o preço da moto'])('não confunde: %s', (t) => expect(quickIntent(t, [])?.op).not.toBe('guard.start'));
+});
+describe('console e arquivos', () => {
+  it('comando fixo e caminhos perigosos recusados', () => { expect(centralCommand('C:\\a b\\claude.exe', 'C:\\d\\p.json', true)).toBe('/d /s /c "start "Nexus - ordens do celular" /min /wait "C:\\a b\\claude.exe" remote-control --name Nexus --permission-mode default --settings "C:\\d\\p.json""'); expect(() => centralCommand('C:\\a&b\\claude.exe', 'x', false)).toThrow(); });
+  it('procura e lista só dentro do que foi liberado', async () => {
+    const d = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), 'nx-')), a = path.join(d, 'Docs'), fora = path.join(d, 'fora'); fs.mkdirSync(path.join(a, 'sub/node_modules'), { recursive: true }); fs.mkdirSync(fora); fs.writeFileSync(path.join(a, 'sub/Planilha de Clientes.xlsx'), 'x'); fs.writeFileSync(path.join(a, 'sub/node_modules/clientes.js'), 'x'); fs.writeFileSync(path.join(fora, 'clientes.txt'), 'x'); if (process.platform !== 'win32') fs.symlinkSync(fora, path.join(a, 'atalho'));
+    const r = await findFiles([a], 'clientes planilha'); expect(r).toContain('Planilha de Clientes.xlsx'); expect(await findFiles([a], 'clientes')).not.toMatch(/node_modules|fora/); await expect(listFolder([a], fora)).rejects.toThrow('não está liberada'); expect(await listFolder([a], a)).toContain('[pasta] sub'); fs.rmSync(d, { recursive: true, force: true });
+  });
+});

@@ -2,7 +2,7 @@
 import path from 'node:path';
 import type { WindowInfo } from '../core/ops';
 
-interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number })[]; focus(h: unknown): void; handle(n: number): unknown; foreground(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
+interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[]; focus(h: unknown): void; handle(n: number): unknown; foreground(): WindowInfo | null; front(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
 let api: Api | null | undefined;
 
 function load(): Api | null {
@@ -38,9 +38,9 @@ function load(): Api | null {
   const cloaked = (h: unknown) => { const v = [0]; return DwmGet(h, 14, v, 4) === 0 && v[0] !== 0; };
   return {
     list() {
-      const out: (WindowInfo & { hwnd: unknown; pid: number })[] = [];
+      const out: (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[] = [];
       const cb = koffi.register((h: unknown) => {
-        try { if (IsWindowVisible(h) && !cloaked(h)) { const t = title(h); if (t && t !== 'Program Manager') out.push({ title: t, app: app(h), hwnd: h, pid: pidOf(h) }); } } catch { /* janela fechou no meio */ }
+        try { if (IsWindowVisible(h) && !cloaked(h)) { const t = title(h); if (t && t !== 'Program Manager') out.push({ title: t, app: app(h), hwnd: h, pid: pidOf(h), min: IsIconic(h) }); } } catch { /* janela fechou no meio */ }
         return true;
       }, koffi.pointer(Proc));
       try { EnumWindows(cb, 0); } finally { koffi.unregister(cb); }
@@ -58,6 +58,7 @@ function load(): Api | null {
       return out;
     },
     foreground() { const h = GetForegroundWindow(); return h ? { title: '', app: app(h) } : null; },
+    front() { const h = GetForegroundWindow(); return h ? { title: title(h), app: app(h) } : null; },
   };
 }
 let failure = '';
@@ -90,3 +91,5 @@ export function processInFront(pid: number): boolean { const w = ownerWindow(pid
 export function focusApp(exe: RegExp, title: RegExp): string | null { const a = get(); if (!a) return null; const w = a.list().find((x) => exe.test(x.app) && title.test(x.title)); if (!w) return null; a.focus(w.hwnd); return w.title; }
 /** Só o nome do programa em primeiro plano. Nunca o título, que pode expor conteúdo. */
 export const foregroundApp = (): string | null => get()?.foreground()?.app || null;
+/** Só para decidir se é seguro olhar ou mexer a distância. O título é comparado aqui e não sai deste processo. */
+export function scene(): { front: WindowInfo | null; all: (WindowInfo & { min: boolean })[] } { const a = get(); if (!a) throw missing('Ver a tela'); return { front: a.front(), all: a.list().map(({ title, app, min }) => ({ title, app, min })) }; }

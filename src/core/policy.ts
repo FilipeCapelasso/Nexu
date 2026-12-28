@@ -3,7 +3,7 @@ import type { Operation, OpName, Origin, Risk } from '../shared/contract';
 export type Decision = { kind: 'allow'; risk: Risk } | { kind: 'ask'; risk: Risk } | { kind: 'deny'; risk: Risk; reason: string };
 
 const RISK: Record<OpName, Risk> = {
-  'web.search': 'low', 'web.open': 'low',
+  'guard.start': 'medium', 'web.search': 'low', 'web.open': 'low',
   'apps.list': 'low', 'window.list': 'low', 'claude.open': 'low',
   'window.focus': 'low', 'app.open': 'medium', 'file.open': 'medium', 'document.create': 'medium',
   'folder.organize': 'high', 'folder.undo': 'high',

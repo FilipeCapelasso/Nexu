@@ -18,6 +18,9 @@ function apply(s: AppState) {
   tag.hidden = !main; tag.dataset.state = s.avatar; title.textContent = main;
   detail.textContent = ['working', 'approval', 'done', 'error'].includes(s.avatar) && s.avatarDetail !== main && s.avatar !== 'approval' ? s.avatarDetail.replace(/^Concluído: /, '') : '';
   if (s.avatar === 'approval') detail.textContent = s.tasks.find((t) => t.status === 'approval')?.title ?? '';
+  // De guarda ele diz o que está acontecendo, e muda de tom quando está segurando o mouse.
+  const got = life.act === 'hold';
+  if (s.guard.on && (got || s.activity === 'none')) { title.textContent = got ? 'Solta o mouse!' : 'De guarda'; detail.textContent = got ? 'Só até a segunda ordem' : 'Mouse e teclado travados'; }
   document.documentElement.dataset.state = s.avatar;
 }
 async function boot() {
@@ -32,7 +35,7 @@ async function boot() {
   Object.assign(window, { __avatar: scene });
 }
 nexusAvatar.onPush((m) => { if (m.type === 'state') apply(m.state); else if (m.type === 'viseme') { scene?.setViseme(m.on, m.viseme); flat?.setViseme(m.on, m.viseme); } });
-nexusAvatar.onLife((l) => { life = l; scene?.setLife(l); if (flat && last) apply(last); });
+nexusAvatar.onLife((l) => { life = l; scene?.setLife(l); if (last && (flat || last.guard.on)) apply(last); });
 nexusAvatar.onGaze((g) => scene?.setGaze(g));
 media.addEventListener('change', () => last && apply(last));
 

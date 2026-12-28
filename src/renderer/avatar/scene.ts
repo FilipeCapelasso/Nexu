@@ -41,7 +41,7 @@ export class AvatarScene {
   setLife(l: Life) { if (l.act !== this.life.act) this.since = this.t; this.life = { ...l, text: l.text || this.life.text }; }
   setGaze(g: [number, number]) { this.cursor = g; }
   setViseme(on: boolean, v: V) { this.viseme = on ? v : null; }
-  private look(): Look & { cur: Activity } { const L = LOOKS[this.state]; const cur: Activity = this.act !== 'none' ? this.act : this.state === 'idle' ? this.life.act : L.act; return { ...L, ...(cur !== 'none' && this.state !== 'paused' ? ACTS[cur] : {}), cur }; }
+  private look(): Look & { cur: Activity } { const L = LOOKS[this.state]; const mine = this.life.act, cur: Activity = mine === 'hold' || mine === 'fly' ? mine : this.act !== 'none' ? this.act : mine === 'guard' ? mine : this.state === 'idle' ? this.life.act : L.act; return { ...L, ...(cur !== 'none' && this.state !== 'paused' ? ACTS[cur] : {}), cur }; }
   start() {
     if (this.raf) return; this.last = performance.now();
     const loop = (now: number) => {
@@ -70,6 +70,8 @@ export class AvatarScene {
       case 'swipe': { const v = (age * 0.36) % 1, e = v < 0.35 ? Math.sin((v / 0.35) * Math.PI) : 0; return near ? P(s * f.x - s * s * 0.12 + e * 0.34, f.y - 0.12, 0.95, -0.25, s * -0.5, s * -0.2 - s * e * 0.5, 0.12, 0.4) : P(0.5, -0.4 + S(1, 0.02), 0.5, 0, s * -0.4, s * 0.7, 0.4); }
       case 'tap': { const tap = Math.pow(Math.max(0, Math.sin(t * 5.2)), 6) * 0.12 * m; return near ? P(s * f.x - 0.06, f.y - 0.2, 0.86 - tap, -0.35, s * -0.3, s * -0.05, 0.75, 1) : P(0.6, -0.36 + S(1.2, 0.03), 0.3, 0, 0, s * -0.4, 0.3); }
       case 'lens': return near ? P(s * f.x + 0.2, f.y - 0.42, 0.78, 0, s * -0.3, s * 0.42, 0.95) : P(0.34, 0.0, 0.9, -0.3, 0, s * 0.5, 0.75, 1);
+      // As duas mãos fecham em volta do cursor, uma por cima e outra por baixo, e balançam com a força.
+      case 'hold': { const e = Math.sin(t * 17) * 0.018 * m; return near ? P(s * f.x + 0.1 + e, f.y + 0.1, 0.9, -0.5, s * -0.5, s * 0.5, 0.85) : P(s * f.x + 0.1 - e, f.y - 0.12, 0.92, -0.5, s * 0.3, s * 0.9, 0.85); }
       case 'sort': return near ? P(0.92 + S(2.4, 0.22), 0.36 + Math.cos(t * 2.4) * 0.16 * m, 0.72, -0.2, s * -0.4, s * -0.35, 0.15) : P(0.42 + S(2.4, 0.1), 0.42 + S(1.9, 0.1), 0.72, -0.2, 0, s * 0.3, 0.2);
       default: return P(0.64 + S(0.7, 0.015), -0.32 + S(1.25, 0.045), 0.26, 0.1, s * -0.35, s * -0.32 + S(0.9, 0.06), 0.36);
     }

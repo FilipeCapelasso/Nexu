@@ -9,8 +9,11 @@ export function findApp(name: string, apps: AppEntry[]): AppEntry | null {
   for (const a of apps) { const f = fold(a.name).replace(/[^a-z0-9 ]/g, '').trim(); const s = f === n ? 100 : f.split(' ').includes(n) || ` ${f} `.includes(` ${n} `) ? 80 - f.length / 10 : f.startsWith(n) && n.length > 3 ? 70 - f.length / 10 : n.length > 4 && distance(f, n) <= (n.length > 8 ? 2 : 1) ? 60 : 0; if (s > top) { top = s; best = a; } }
   return best;
 }
+/** “Fica de olho no computador”, “vigia aí”, “trava o mouse e o teclado”, “ninguém mexe no meu computador”. */
+const GUARD = /^(?:(?:fi[cq]\w* de (?:olho|guarda|vigia)|vigi(?:a|e|ar))(?: ai| aqui)?(?: (?:n?o|n?a|meu|minha|pro|pra) ?(?:meu |minha )?(?:computador|pc|maquina|tela|notebook))?|(?:trav|bloquei)(?:a|e|ar) o (?:mouse|teclado)(?: e o (?:mouse|teclado))?|(?:nao deix\w+ )?ningu?em mex\w+(?: (?:no|em) (?:meu )?(?:computador|pc|nada|notebook))?)(?: (?:agora|por favor|ate eu voltar|ate segunda ordem))*$/;
 export function quickIntent(text: string, apps: AppEntry[]): Operation | null {
   const t = text.trim().replace(/\s+/g, ' '); if (!t || t.length > 160 || t.includes('\n')) return null; let m: RegExpMatchArray | null;
+  if (GUARD.test(fold(t).replace(/[.,!?]+/g, '').replace(/^(pode |por favor )+/, ''))) return { op: 'guard.start' };
   if ((m = t.match(/^(?:pesquis[ae]r?|procur[ae]r?|busc[ae]r?|joga(?:r)?)\s+(?:(?:no google|na internet|na web)\s*(?:por|sobre)?\s*|(?:por|sobre)\s+)?(.+?)(?:\s+(?:no google|na internet|na web))?[.!?]?$/i)) && !/\b(convers|nossas?|pasta|arquivos?)\b/i.test(t)) return { op: 'web.search', query: m[1]!.slice(0, 200) };
   if ((m = t.match(/^(?:abr(?:e|a|ir)|inici[ae]r?|execut[ae]r?|rod[ae]r?|v[aá] para|entra(?:r)? no)\s+(.+)$/i))) {
     const what = tidy(m[1]!), f = fold(what);

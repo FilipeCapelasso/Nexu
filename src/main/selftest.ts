@@ -5,9 +5,11 @@ import path from 'node:path';
 import * as native from './native';
 import { findClaudeTab, startApps } from './win';
 import { Voice } from './voice';
+import { Guard } from './guard';
+import { capture } from './eyes';
 
 export const wanted = () => process.argv.includes('--autoteste');
-export async function selfTest(res: { vad: string; voiceWorker: string }, dir: string) {
+export async function selfTest(res: { vad: string; voiceWorker: string; guardWorker: string }, dir: string) {
   // Instância própria: a do app depende de haver microfone, e aqui só interessam o módulo e o modelo.
   const voice = new Voice(path.join(dir, 'voz'), res.voiceWorker, res.vad, () => {}, () => {});
   const out: Record<string, { ok: boolean; info: string }> = {};
@@ -16,6 +18,8 @@ export async function selfTest(res: { vad: string; voiceWorker: string }, dir: s
   await check('janela da frente', () => { native.foregroundApp(); native.focusApp(/^nenhum$/, /./); return native.processInFront(process.pid); });
   await check('menu Iniciar', async () => { const n = (await startApps()).length; if (n < 3) throw new Error(`só ${n}`); return `${n} programas`; });
   await check('abas do navegador', async () => JSON.stringify(await findClaudeTab('tab')));
+  await check('guarda', async () => { const g = new Guard(res.guardWorker, { tried: () => {}, lost: () => {} }); await g.start(); await new Promise((r) => setTimeout(r, 1500)); if (!g.active) throw new Error('parou sozinha'); g.stop(); return 'trava e solta'; });
+  await check('foto da tela', async () => { const s = await capture(); return `${s.width} por ${s.height}`; });
   await check('atualizador', () => typeof (require('electron-updater') as typeof import('electron-updater')).autoUpdater.checkForUpdates);
   if (process.argv.includes('--com-voz')) await check('voz', async () => {
     if (!voice.status().installed) { voice.install(); while (voice.status().installing) await new Promise((r) => setTimeout(r, 500)); if (!voice.status().installed) throw new Error(voice.status().error ?? 'não instalou'); }

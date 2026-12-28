@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { bateria: [app, resilience, life, windows] }
+      matrix: { bateria: [app, resilience, life, windows, orders] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

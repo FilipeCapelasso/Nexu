@@ -5,7 +5,7 @@ export const AVATAR_STATES = ['starting','idle','listening','thinking','working'
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
 /** O que o avatar está fazendo com as mãos: por conta própria ou executando um pedido. */
-export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'wave', 'dance'] as const;
+export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'wave', 'dance', 'guard', 'hold'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado em que as telas de luz aparecem */ side: number; text: string }
 
@@ -31,6 +31,8 @@ export const OperationSchema = z.discriminatedUnion('op', [
   /** tab: qualquer aba do Claude; chat e code: a aba daquele tipo. Reaproveita a que já estiver aberta. */
   z.strictObject({ op: z.literal('claude.open'), target: z.enum(['tab', 'chat', 'code', 'desktop']) }),
   z.strictObject({ op: z.literal('web.search'), query: z.string().trim().min(1).max(200) }),
+  /** Trava o mouse e o teclado até segunda ordem. */
+  z.strictObject({ op: z.literal('guard.start') }),
   z.strictObject({ op: z.literal('web.open'), url: z.url({ protocol: /^https$/ }).max(2000) }),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
@@ -55,12 +57,16 @@ export const SettingsSchema = z.strictObject({
   wakeWord: z.boolean(),
   claudeNotices: z.boolean(),
   autoUpdate: z.boolean(),
+  /** Receber ordens do celular pelo Remote Control oficial. */
+  remoteOrders: z.boolean(),
+  /** Deixar o celular pedir o mouse, o teclado e a imagem da tela. */
+  remoteHands: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   clickAction: 'panel', alwaysOnTop: true, autoStart: false, economy: false, motion: 'system', avatarSize: 260,
   memoryEnabled: false, contextEnabled: false, speakReplies: false, notifications: true, keepAwakeRemote: false, theme: 'system',
-  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true,
+  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true, remoteOrders: false, remoteHands: true,
 };
 
 export type Risk = 'low' | 'medium' | 'high';
@@ -82,6 +88,9 @@ export interface ClaudeStatus {
   loggedIn: boolean | null; desktop: boolean; detail: string;
 }
 export interface RemoteStatus { running: boolean; folder: string | null; startedAt: number | null; note: string }
+/** Canal de ordens do celular. waiting: o console abriu e ainda falta a pessoa responder a algo nele. */
+export interface CentralStatus { phase: 'off' | 'starting' | 'waiting' | 'ready' | 'error'; note: string; folder: string; lastOrder: number | null }
+export interface GuardStatus { on: boolean; /** Segundos até começar, quando pedida neste computador. */ countdown: number; since: number | null; by: 'phone' | 'here'; keys: number; mouse: number }
 export interface VoiceStatus { installed: boolean; installing: boolean; progress: number; error: string | null; sizeMb: number }
 export interface WakeStatus { on: boolean; hearing: boolean; error: string | null }
 export interface UpdateStatus { phase: 'off' | 'idle' | 'checking' | 'downloading' | 'ready' | 'error'; version: string | null; progress: number; detail: string }
@@ -91,7 +100,7 @@ export interface Current { kind: 'code' | 'new'; title: string }
 export interface AppState {
   version: string; avatar: AvatarState; avatarDetail: string; paused: boolean; pauseReason: 'user' | 'lock' | null; online: boolean;
   settings: Settings; tasks: TaskView[]; apps: AppEntry[]; folders: string[]; routines: Routine[];
-  claude: ClaudeStatus; remote: RemoteStatus; voice: VoiceStatus; context: string | null; platform: string; chatBusy: boolean;
+  claude: ClaudeStatus; remote: RemoteStatus; central: CentralStatus; guard: GuardStatus; /** Até quando o celular está usando o mouse e o teclado. */ control: number | null; voice: VoiceStatus; context: string | null; platform: string; chatBusy: boolean;
   activity: Activity; activityText: string; wake: WakeStatus; update: UpdateStatus; alerts: Alert[]; current: Current | null; known: { code: number; chat: number }; setupDone: boolean; ownFolders: string[];
 }
 
@@ -123,6 +132,9 @@ export const REQUESTS = {
   'claude.refresh': z.undefined(),
   'claude.login': z.undefined(),
   'remote.start': z.undefined(),
+  'central.set': z.boolean(),
+  'central.show': z.undefined(),
+  'guard.cancel': z.undefined(),
   'voice.install': z.undefined(),
   'voice.cancel': z.undefined(),
   'voice.remove': z.undefined(),
