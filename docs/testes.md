@@ -1,87 +1,77 @@
 # Relatório de testes
 
-Versão 0.1.0, 28/12/2026. Instalador com SHA-256 `8de81e65f617a76b552574566e90481fb1a4203d3fba4b37de0855ad6dcd5df5`.
+Versão 0.2.0, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
-O desenvolvimento aconteceu em um computador Linux na nuvem, sem acesso ao seu PC. **Nada foi testado em um Windows real.** Foram três ambientes:
-
+- **Windows real:** um Windows Server 2025 na nuvem do GitHub, com 2 núcleos e sem placa de vídeo. Roda sozinho a cada mudança enviada ao repositório, e **nada é publicado se algum teste falhar**.
 - **Linux:** o mesmo código, no Electron, com o isolamento de processos ligado.
-- **Wine 12.0-rc3:** o instalador e o programa de Windows de verdade, rodando em um emulador do Windows, sem placa de vídeo.
-- **Wine 9:** só as funções do Windows, chamadas pelo código do app.
+- **Claude Code oficial:** 2.1.358, com login de verdade, no Linux.
 
-## Resultado das baterias automáticas
+Seu computador não participou de nenhum teste.
 
-| Bateria | Resultado |
-|---|---|
-| Tipos (TypeScript) | sem erros |
-| Unidade | 53 de 53 |
-| Uso principal | 14 de 14 |
-| Falhas e recuperação | 4 de 4 |
-| Escala de tela 125 %, 150 % e 200 % | 3 de 3 |
-| Extensão do navegador, com o site do Claude simulado | 1 de 1 |
-| Voz completa: baixar, conferir, ouvir, transcrever, remover | 1 de 1 |
-| Vulnerabilidades conhecidas nas dependências (`npm audit`) | 0 |
+## Baterias automáticas
 
-## Critérios de aceitação
-
-| Critério | Situação | Prova |
+| Bateria | Linux | Windows |
 |---|---|---|
-| Avatar transparente, sem moldura | passou | Linux e Wine 12 |
-| Avatar 3D | passou no Linux | No Wine não há placa de vídeo, então apareceu o rosto 2D. **Falta ver o 3D no Windows** |
-| Sempre à frente | configurado | **Falta conferir no Windows** com outras janelas abertas |
-| Arraste e clique | passou | Mouse real no Linux; no Wine 12, moveu exatamente o deslocamento pedido e abriu o painel |
-| Escala de tela | passou no Linux | **Falta conferir no Windows** com monitores de escalas diferentes |
-| Voltar à aba existente e alternativa | passou com site simulado | **Falta usar com o `claude.ai` real** |
-| Início com o Windows | passou no Wine 12 | Registro criado ao ligar, removido ao desinstalar, estado correto ao reinstalar. **Falta um login real** |
-| Pausa e saída | passou | Linux; pausa também no Wine 12 |
-| Sem internet | passou | Avisa e mantém as tarefas locais |
-| Falha do Claude (sem login, sem instalação, demora, resposta inválida) | passou | Com um simulador do Claude Code |
-| Conversa e proposta de tarefa com o Claude real | passou | Claude Code 2.1.358 oficial, no Linux. **Falta no Windows** |
-| Sem placa de vídeo | passou | Linux e Wine 12 |
-| Cancelamento | passou | No meio de uma organização de pasta |
-| Operação não autorizada é recusada | passou | Operação inventada, pasta não liberada, canal inexistente, avatar tentando aprovar |
-| Texto malicioso não concede permissão | passou | A política não recebe texto |
-| Bloqueio da sessão | passou no Linux, com evento simulado | **Falta com Win+L** |
-| Registros sem conversa nem segredos | passou | |
-| Recuperação após queda e banco danificado | passou | |
-| Organizar e desfazer com acentos | passou | Linux e Wine 9 |
-| Listar e focar janelas | passou | Wine 9, com o Bloco de Notas. A leitura da janela da frente trava no Wine 9 por um defeito dele; foi testada com uma chamada adaptada |
-| Console do Remote Control abre e o fim é percebido | passou | Wine 9, com um programa no lugar do Claude Code |
-| **Remote Control com celular** | **não testado** | Precisa do seu login e do seu aparelho |
-| Voz: transcrição | passou | Fala sintética em português, frase inteira correta, microfone simulado no Linux. Transcrição também no Wine 9, com 1 palavra diferente. **Falta a sua voz** |
-| Ler respostas em voz alta | **não testado** | Depende das vozes do Windows |
-| Instalar, abrir, desinstalar sem administrador | passou | Wine 12, vários ciclos, o último com este instalador. Atalhos criados e removidos, dados mantidos |
-| Scripts PowerShell | sintaxe conferida nos 6 | `Diagnose.ps1` executado no PowerShell para Linux. **Os outros 5 não foram executados no Windows** |
+| Tipos (TypeScript) e unidade | 97 de 97 | 97 de 97 |
+| Uso principal | 14 de 14 | 13 de 13 |
+| Falhas e recuperação | 4 de 4 | 4 de 4 |
+| Vida própria, conversas antigas, avisos, painel | 7 de 7 | 6 de 6 |
+| Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
+| Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
+| Voz: baixar, ouvir o chamado, pesquisar, pausar | 1 de 1 | não rodou |
+| Vulnerabilidades conhecidas (`npm audit`) | 0 | |
 
-## Consumo em repouso
+Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
 
-Medido por 12 s no Linux, 4 núcleos, com o vídeo calculado pelo processador. Com placa de vídeo, a parte gráfica tende a pesar bem menos no processador, mas isso não foi medido.
+## O que você pediu na 0.2
 
-| Modo | Processador | Memória somada dos processos |
+| Pedido | Situação | Prova |
 |---|---|---|
-| Avatar 3D, sem placa de vídeo | 22 % | 675 MB |
-| Avatar 3D, modo econômico | 12 % | 674 MB |
-| Rosto 2D | menos de 1 % | 535 MB |
+| Atualizar sozinho | passou no Windows | Instalou a 0.2.0, achou a 0.2.1 em um servidor local, baixou, instalou e reabriu em menos de 1 minuto, sem clique. Desinstalou e manteve os dados. **Falta a primeira atualização vinda do GitHub**, que depende de o repositório ser público |
+| Voltar para a aba aberta | passou no Windows | Microsoft Edge real com quatro abas de teste. **Falta com o site do Claude de verdade** |
+| Todos os programas liberados | passou no Windows | 159 itens do menu Iniciar listados e um aberto |
+| Continuar conversas antigas do Code | passou | Claude Code oficial: achou a conversa pelo assunto e lembrou de um código dito nela |
+| Procurar nos chats do claude.ai | passou com arquivo de exemplo | O Claude não oferece leitura automática dos chats. Usa a sua exportação oficial |
+| Atender por "Parceiro" | passou no Linux | Voz sintética. Não atendeu por *primeiro*, *terceiro*, *dinheiro* nem *janeiro*. **Falta a sua voz e o seu microfone** |
+| Avisos de permissão | passou | Aviso pelo PowerShell no Windows, com acentos; aviso de término com o Claude Code oficial |
+| Passear quando você para | passou | Sai, brinca, volta. Se o cursor está perto dele, fica onde está para você poder clicar |
 
-A soma conta mais de uma vez a memória que os processos compartilham, então o uso real é menor.
+## Consumo
 
-## Defeitos encontrados e corrigidos
+Medido no Windows, sem placa de vídeo e com 2 núcleos:
 
-- O clique no avatar dependia de um único aviso do Windows, que pode ser bloqueado. Agora há uma segunda verificação, pela posição do cursor.
-- Com o computador ocupado, o avatar ficava para trás do mouse ou não se movia.
-- Em telas com escala fracionada, o tamanho lido após o arraste era regravado já arredondado.
-- Ao reinstalar, *Iniciar junto com o Windows* aparecia ligado sem estar.
-- O app contatava um servidor do Google para baixar dicionários de ortografia. O corretor foi desligado.
-- O retorno da suspensão podia tirar a pausa com a tela ainda bloqueada.
-- Havia 8 alertas de segurança em ferramentas de compilação.
+| Situação | Programa principal | Desenho do avatar |
+|---|---|---|
+| Parado no lugar | 3 % | 24 % |
+| Passeando | 2 % | 43 % |
+| Escondido | 2 % | 0 % |
+
+Com placa de vídeo o desenho sai do processador, mas isso não foi medido. Sem ela, o avatar reduz sozinho a nitidez e os quadros.
+
+Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,6 s e busca da aba do Claude em 3,4 s. Com o Claude de verdade, some o tempo da resposta dele.
+
+## Defeitos encontrados no Windows e corrigidos
+
+- Com o banco de dados danificado, o app não abria: o Windows não deixa renomear um arquivo aberto.
+- Ao fechar, sobrava um erro no registro.
+- Sem placa de vídeo, o avatar consumia demais e travava o computador por instantes.
+- Com o painel em primeiro plano, a atualização pronta nunca era instalada.
+- A lista de programas desistia depois de uma única demora do Windows.
+
+## Ainda sem prova
+
+- Remote Control com o seu celular.
+- Leitura em voz alta com as vozes do Windows.
+- Mais de um monitor, com escalas diferentes.
+- Título das abas do `claude.ai/code` quando você está conectado.
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Instale e veja se o rosto 3D aparece e fica à frente de outras janelas.
-2. Arraste o avatar, também para outro monitor, e clique para abrir o painel.
-3. Entre no Claude e faça uma pergunta.
-4. Crie uma pasta de teste com cópias de arquivos, libere-a em Ferramentas, organize e desfaça.
-5. Bloqueie com Win+L e desbloqueie. O histórico não deve mostrar nada executado nesse intervalo.
-6. Baixe o módulo de voz e fale uma frase.
-7. Siga o [guia do celular](celular.md).
+1. Instale a 0.2.0 por cima da anterior e clique em **Ativar tudo**.
+2. Diga "Parceiro, pesquise motos usadas".
+3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
+4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.
+5. Fique 15 segundos sem mexer no computador.
+6. Bloqueie com Win+L e diga "Parceiro". Ele não deve responder.
