@@ -173,7 +173,7 @@ void app.whenReady().then(() => {
   wireAvatar(); createAvatar(); createPanel(); gazeLoop();
   const still = () => ctl.store.settings().motion === 'reduced' || (ctl.store.settings().motion === 'system' && systemPreferences.getAnimationSettings().prefersReducedMotion);
   life = new LifeEngine({ window: () => avatar, size: () => dims(ctl.store.settings().avatarSize), home: () => home, idle: () => (!app.isPackaged && process.env.NEXUS_TEST_IDLE ? Number(fs.readFileSync(process.env.NEXUS_TEST_IDLE, 'utf8')) : powerMonitor.getSystemIdleTime()),
-    allowed: () => ctl.store.settings().livingMode && !ctl.store.settings().economy && ctl.isIdle && !drag && !userBusy(), canFly: () => !still(), send: (l) => avatar?.webContents.send('nexus:life', l) });
+    allowed: () => ctl.store.settings().livingMode && !ctl.store.settings().economy && !ctl.isPaused && !drag && !userBusy(), occupied: () => !ctl.isIdle, canFly: () => !still(), send: (l) => avatar?.webContents.send('nexus:life', l) });
   tray = new Tray(icon().resize({ width: 32, height: 32 })); tray.on('click', () => openPanel()); rebuildTray();
   powerMonitor.on('lock-screen', () => ctl.setPaused(true, 'lock')); powerMonitor.on('unlock-screen', () => ctl.setPaused(false, 'lock'));
   powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });

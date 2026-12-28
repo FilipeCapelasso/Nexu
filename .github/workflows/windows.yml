@@ -12,16 +12,19 @@ concurrency:
 jobs:
   testar:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { bateria: [app, resilience, life, windows] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-fund --no-audit
-      - run: npm run typecheck
-      - run: npm test
+      - { run: npm run typecheck, if: matrix.bateria == 'app' }
+      - { run: npm test, if: matrix.bateria == 'app' }
       - run: npm run build
-      - run: npx playwright test app resilience life windows --grep-invert "mouse real" --reporter=line
+      - run: npx playwright test ${{ matrix.bateria }} --grep-invert "mouse real" --reporter=line
         env: { NEXUS_FOTOS: '${{ runner.temp }}' }
   instalador:
     runs-on: windows-latest

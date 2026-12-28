@@ -2,7 +2,7 @@
 import { screen, type BrowserWindow, type Rectangle } from 'electron';
 import type { Activity, Life } from '../shared/contract';
 
-interface Deps { window: () => BrowserWindow | null; size: () => { width: number; height: number }; home: () => { x: number; y: number }; idle: () => number; allowed: () => boolean; canFly: () => boolean; send: (l: Life) => void }
+interface Deps { window: () => BrowserWindow | null; size: () => { width: number; height: number }; home: () => { x: number; y: number }; idle: () => number; allowed: () => boolean; /** Ouvindo, falando ou trabalhando: fica onde está, prestando atenção. */ occupied: () => boolean; canFly: () => boolean; send: (l: Life) => void }
 type Pt = { x: number; y: number };
 const SHOW: Activity[] = ['screen', 'tabs', 'search', 'files', 'dance', 'wave'];
 const QUERIES = ['ideias para o fim de semana', 'como as abelhas dançam', 'receita de pão de queijo', 'mapa das estrelas de hoje', 'motos clássicas', 'música para relaxar', 'por que o céu é azul'];
@@ -23,7 +23,8 @@ export class LifeEngine {
 
   private tick() {
     const w = this.d.window(); if (!w?.isVisible()) return; const now = Date.now(), idle = this.d.idle(), ok = this.d.allowed();
-    if (!ok) { if (this.away) this.goHome(); else if (this.life.act !== 'none') { this.halt(); this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); } else this.set({ side: this.side() }); return; }
+    if (ok && this.d.occupied()) { this.halt(); this.home = false; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); return; }
+    if (!ok) { if (this.away) { if (!this.fly || !this.home) this.goHome(); } else if (this.life.act !== 'none') { this.halt(); this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); } else this.set({ side: this.side() }); return; }
     if (idle < 1.5) {
       this.started = 0; if (this.fly && this.home) return;
       if (this.away) { if (this.near(260)) { this.halt(); this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); } else this.goHome(); }
