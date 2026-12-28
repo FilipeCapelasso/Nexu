@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs'; import path from 'node:path';
-import { bounds, files, launch, mouse, pick, ready, req, state, type Rig } from './helpers';
+import { bounds, calm, files, launch, mouse, pick, ready, req, state, type Rig } from './helpers';
 
 test.describe('uso principal', () => {
   let r: Rig;
   test.beforeAll(async () => { r = await launch(); await ready(r.panel); });
+  test.beforeEach(({}, t) => calm(r, !/3D|se recupera/.test(t.title)));
   test.afterAll(async () => { await r.app.close(); });
 
   test('avatar: 3D, transparente, sem moldura, no topo e sem roubar foco', async () => {
@@ -31,7 +32,7 @@ test.describe('uso principal', () => {
     for (const f of ['foto.jpg', 'nota.pdf']) fs.writeFileSync(path.join(r.box, f), f);
     await pick(r.app, r.box); await r.panel.getByRole('button', { name: 'Ferramentas' }).click(); await r.panel.getByRole('button', { name: 'Liberar uma pasta' }).click(); await expect(r.panel.locator('.item .path')).toContainText(r.box);
     await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByLabel('Mensagem').fill(`organize PASTA=${r.box}`); await r.panel.getByRole('button', { name: 'Enviar' }).click();
-    const card = r.panel.getByRole('region', { name: 'Aprovação necessária' }); await expect(card).toContainText('vai para Imagens/foto.jpg'); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
+    const card = r.panel.getByRole('region', { name: 'Aprovação necessária' }); await expect(card).toContainText(/vai para Imagens[\\/]foto\.jpg/); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
     await expect.poll(async () => (await r.avatar.locator('#tag').textContent())).toContain('Esperando você');
     await card.getByRole('button', { name: 'Aprovar', exact: true }).click(); await expect.poll(() => files(r.box)).toEqual(['Documentos/nota.pdf', 'Imagens/foto.jpg']);
     await r.panel.getByRole('button', { name: 'Histórico' }).click(); await r.panel.getByRole('button', { name: 'Desfazer' }).first().click(); await r.panel.getByRole('button', { name: 'Aprovar', exact: true }).click();

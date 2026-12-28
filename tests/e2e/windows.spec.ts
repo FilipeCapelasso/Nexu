@@ -2,11 +2,11 @@
 import { test, expect } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path';
-import { launch, ready, req, state, type Rig } from './helpers';
+import { calm, launch, ready, req, state, type Rig } from './helpers';
 test.skip(process.platform !== 'win32', 'somente no Windows');
 test.describe('Windows', () => {
   let r: Rig; const page = (n: string, t: string) => { const f = path.join(r.data, n + '.html'); fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><title>${t}</title><h1>${t}</h1>`); return 'file:///' + f.replace(/\\/g, '/'); };
-  test.beforeAll(async () => { r = await launch({ free: true }); await ready(r.panel); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
+  test.beforeAll(async () => { r = await launch({ free: true }); await ready(r.panel); await calm(r); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
   test.afterAll(async () => { await r.app.close(); });
   const urls = () => r.app.evaluate(() => (globalThis as any).urls as string[]);
   const open = async (target: string) => { const t = await req(r.panel, 'task.run', { op: 'claude.open', target }); await expect.poll(async () => (await state(r.panel)).tasks.find((x: any) => x.id === t.value)?.finishedAt, { timeout: 40_000 }).toBeTruthy(); return (await state(r.panel)).tasks.find((x: any) => x.id === t.value); };

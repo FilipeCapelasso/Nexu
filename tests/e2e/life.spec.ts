@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs'; import path from 'node:path';
-import { bounds, idle, launch, mouse, ready, req, state, type Rig } from './helpers';
+import { away, bounds, calm, idle, launch, ready, req, state, type Rig } from './helpers';
 
 const OLD = '00000000-0000-4000-8000-000000000001';
 test.describe('vida própria, conversas e avisos', () => {
@@ -8,10 +8,11 @@ test.describe('vida própria, conversas e avisos', () => {
   const hide = () => r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel'))!.hide());
   test.beforeAll(async () => { r = await launch({ free: true }); await ready(r.panel);
     const d = path.join(r.data, 'casa/.claude/projects/-loja'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, OLD + '.jsonl'), [['user', 'quero um site para a floricultura com agendamento'], ['assistant', 'Criei a página de agendamento da floricultura']].map(([t, x], i) => JSON.stringify({ type: t, message: { role: t, content: x }, cwd: '/loja', timestamp: new Date(1.7e12 + i).toISOString() })).join('\n')); await spy(); });
+  test.beforeEach(({}, t) => calm(r, !/parado|maximizado/.test(t.title)));
   test.afterAll(async () => { await r.app.close(); });
 
   test('parado: passeia e brinca; ao voltar a mexer, volta para o lugar', async () => {
-    await req(r.panel, 'settings.set', { motion: 'full' }); await hide(); if (process.platform !== 'win32') mouse('mousemove', 5, 5); const home = await bounds(r.app); idle(r, 60); const acts = new Set<string>(); let far = 0;
+    await req(r.panel, 'settings.set', { motion: 'full' }); await hide(); away(5, 5); const home = await bounds(r.app); idle(r, 60); const acts = new Set<string>(); let far = 0;
     await expect.poll(async () => { const b = await bounds(r.app); far = Math.max(far, Math.hypot(b.x - home.x, b.y - home.y)); acts.add(await r.avatar.evaluate(() => (window as any).__avatar.life.act)); return far > 60 && [...acts].some((a) => !['none', 'fly'].includes(a)); }, { timeout: 45_000, intervals: [120] }).toBe(true);
     const mid = await bounds(r.app); expect([mid.width, mid.height]).toEqual([home.width, home.height]);
     idle(r, 0); await expect.poll(async () => { const b = await bounds(r.app); return Math.hypot(b.x - home.x, b.y - home.y); }, { timeout: 15_000 }).toBeLessThan(3); await expect.poll(() => r.avatar.evaluate(() => (window as any).__avatar.life.act)).toBe('none');

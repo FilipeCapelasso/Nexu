@@ -23,4 +23,8 @@ export const pick = (a: ElectronApplication, p: string) => a.evaluate(({ dialog 
 export const idle = (r: Rig, s: number) => fs.writeFileSync(path.join(r.data, 'parado'), String(s));
 export const files = (d: string) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).sort();
 export const mouse = (...a: (string | number)[]) => execFileSync('xdotool', a.map(String));
+/** Leva o cursor para um canto: perto do avatar, ele fica parado de propósito para ser clicado. */
+export const away = (x: number, y: number) => { if (process.platform === 'win32') (require('koffi') as typeof import('koffi')).load('user32.dll').func('bool __stdcall SetCursorPos(int x, int y)')(x, y); else mouse('mousemove', x, y); };
+/** Sem placa de vídeo, o Playwright faz o desenho do avatar tomar a máquina de testes do Windows. Quem não testa o avatar roda com ele oculto. */
+export const calm = (r: Rig, hidden = true) => (process.platform === 'win32' && process.env.CI ? r.app.evaluate(({ BrowserWindow }, h) => { const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('avatar'))!; if (h) w.hide(); else w.showInactive(); }, hidden) : Promise.resolve());
 export const bounds = (a: ElectronApplication) => a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('avatar'))!.getBounds());
