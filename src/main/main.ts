@@ -1,7 +1,9 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, systemPreferences, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Controller } from './controller';
+import { LifeEngine } from './life';
+import { userBusy } from './native';
 import type { Pushed } from '../shared/contract';
 
 const dist = path.join(__dirname, '..');
@@ -33,28 +35,41 @@ const roleOf = (e: IpcMainInvokeEvent | IpcMainEvent): 'avatar' | 'panel' | null
 };
 const prefs = (name: string): Electron.WebPreferences => ({ preload: path.join(dist, 'preload', name), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged });
 
-const dims = (s: number) => ({ width: s, height: Math.round(s * 1.24) });
+/** A janela é mais larga que o corpo: sobra espaço para o cachecol e para as telas de luz. */
+const dims = (s: number) => { const height = Math.round(s * 1.5); return { width: Math.round(height * 1.3), height }; };
+let life: LifeEngine;
 function keepVisible(b: Electron.Rectangle): Electron.Rectangle {
   const a = screen.getDisplayMatching(b).workArea;
-  return { ...b, x: Math.round(Math.min(Math.max(b.x, a.x - b.width * 0.4), a.x + a.width - b.width * 0.6)), y: Math.round(Math.min(Math.max(b.y, a.y - b.height * 0.2), a.y + a.height - b.height * 0.6)) };
+  return { ...b, x: Math.round(Math.min(Math.max(b.x, a.x - b.width * 0.3), a.x + a.width - b.width * 0.7)), y: Math.round(Math.min(Math.max(b.y, a.y - b.height * 0.2), a.y + a.height - b.height * 0.6)) };
 }
-function savePos() { if (!avatar) return; const { x, y } = avatar.getBounds(); ctl.store.setMeta('posicao', JSON.stringify([x, y])); }
+let home = { x: 0, y: 0 };
+function savePos() { if (!avatar) return; const { x, y } = avatar.getBounds(); home = { x, y }; ctl.store.setMeta('posicao2', JSON.stringify([x, y])); }
 
 function createAvatar() {
   const s = ctl.store.settings(); const { width, height } = dims(s.avatarSize); const wa = screen.getPrimaryDisplay().workArea;
-  let x = wa.x + wa.width - width - 24, y = wa.y + wa.height - height - 12;
-  try { const p = JSON.parse(ctl.store.meta('posicao') ?? 'null'); if (Array.isArray(p) && p.every(Number.isFinite)) [x, y] = p; } catch { /* posição inválida volta ao canto */ }
-  const w = (avatar = new BrowserWindow({ ...keepVisible({ x, y, width, height }), title: 'Claude Nexus', transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: s.alwaysOnTop, backgroundColor: '#00000000', webPreferences: { ...prefs('avatar.cjs'), backgroundThrottling: true } }));
+  let x = wa.x + wa.width - width + 20, y = wa.y + wa.height - height - 12;
+  try { const p = JSON.parse(ctl.store.meta('posicao2') ?? 'null'); if (Array.isArray(p) && p.every(Number.isFinite)) [x, y] = p; } catch { /* posição inválida volta ao canto */ }
+  const at = keepVisible({ x, y, width, height }); home = { x: at.x, y: at.y };
+  const w = (avatar = new BrowserWindow({ ...at, title: 'Claude Nexus', transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: s.alwaysOnTop, backgroundColor: '#00000000', webPreferences: { ...prefs('avatar.cjs'), backgroundThrottling: true } }));
   if (process.platform === 'win32') w.setIgnoreMouseEvents(true, { forward: true });
   w.once('ready-to-show', () => { if (ctl.store.meta('oculto') !== '1') w.showInactive(); });
   w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Avatar caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
   void w.loadURL(`${ORIGIN}/avatar.html`);
 }
 function createPanel() {
-  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#17302c' : '#dfe9e1', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), webPreferences: prefs('panel.cjs') }));
+  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#17302c' : '#dfe9e1', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), // A escuta do chamado roda nesta janela mesmo com ela fechada.
+    webPreferences: { ...prefs('panel.cjs'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }));
+  for (const ev of ['show', 'moved', 'resized', 'maximize', 'unmaximize'] as const) w.on(ev as 'show', () => setTimeout(makeRoom, 60));
   w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
   w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Painel caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
   void w.loadURL(`${ORIGIN}/panel.html`);
+}
+/** Tira o avatar de cima da coluna de texto do painel. */
+function makeRoom() {
+  if (!avatar || !panel?.isVisible() || drag || life?.isAway) return; const b = panel.getBounds(), a = avatar.getBounds(), col = Math.min(760, b.width), left = b.x + (b.width - col) / 2, right = left + col, body = { l: a.x + a.width * 0.27, r: a.x + a.width * 0.73 };
+  if (body.r <= left || body.l >= right || a.y + a.height < b.y + 40 || a.y > b.y + b.height) return; const d = screen.getDisplayMatching(b).workArea, reach = a.width * 0.73;
+  const x = right + reach <= d.x + d.width + 20 ? right - a.width * 0.24 : left - reach >= d.x - 20 ? left - reach - a.width * 0.03 : null; if (x === null) return;
+  avatar.setBounds({ ...keepVisible({ ...a, x: Math.round(x), ...dims(ctl.store.settings().avatarSize) }) }); savePos();
 }
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
 const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
@@ -65,7 +80,9 @@ function openPanel(section?: string) {
   panel.show(); panel.focus();
   if (section) push({ type: 'navigate', section });
 }
-function push(m: Pushed) { for (const w of [avatar, panel]) if (w && !w.isDestroyed()) { if (w === avatar && m.type !== 'state' && m.type !== 'viseme') continue; w.webContents.send('nexus:push', m); } }
+function push(m: Pushed) { for (const w of [avatar, panel]) if (w && !w.isDestroyed()) { if (w === avatar && m.type !== 'state' && m.type !== 'viseme') continue;
+  // O avatar não precisa da lista de programas nem do histórico de avisos.
+  w.webContents.send('nexus:push', w === avatar && m.type === 'state' ? { ...m, state: { ...m.state, apps: [], folders: [], routines: [], alerts: [] } } : m); } }
 function toggleAvatar() { if (!avatar) return; const hide = avatar.isVisible(); if (hide) avatar.hide(); else avatar.showInactive(); ctl.store.setMeta('oculto', hide ? '1' : '0'); rebuildTray(); }
 function menu() {
   return Menu.buildFromTemplate([
@@ -75,6 +92,7 @@ function menu() {
     { label: 'Histórico', click: () => openPanel('historico') },
     { label: 'Ajustes', click: () => openPanel('ajustes') },
     { type: 'separator' },
+    { label: ctl.voice.wake.on ? 'Ouvindo o chamado “Parceiro”' : 'Escuta do chamado desligada', enabled: false },
     { label: 'Pausar', type: 'checkbox', checked: ctl.isPaused, click: () => { ctl.setPaused(!ctl.isPaused, 'user'); rebuildTray(); } },
     { label: avatar?.isVisible() ? 'Ocultar avatar' : 'Mostrar avatar', click: toggleAvatar },
     { type: 'separator' },
@@ -86,7 +104,7 @@ function settingsChanged() {
   const s = ctl.store.settings(); nativeTheme.themeSource = s.theme;
   if (!avatar) return;
   avatar.setAlwaysOnTop(s.alwaysOnTop); const b = avatar.getBounds(), n = dims(s.avatarSize);
-  if (b.width !== n.width) avatar.setBounds(keepVisible({ x: b.x + Math.round((b.width - n.width) / 2), y: b.y + b.height - n.height, ...n }));
+  if (b.width !== n.width) { avatar.setBounds(keepVisible({ x: b.x + Math.round((b.width - n.width) / 2), y: b.y + b.height - n.height, ...n })); savePos(); }
 }
 
 let drag: { timer: NodeJS.Timeout; dx: number; dy: number; w: number; h: number } | null = null;
@@ -106,7 +124,7 @@ function wireAvatar() {
   on('avatar:press', (v) => { if (!Array.isArray(v) || v.length !== 2 || !v.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1000)) return; anchor = { dx: Math.round(v[0]), dy: Math.round(v[1]) }; });
   on('avatar:drag', (v) => {
     if (v !== true) { stopDrag(); return; }
-    if (drag || !avatar) return;
+    if (drag || !avatar) return; life.release();
     const n = dims(ctl.store.settings().avatarSize);
     // Largura e altura fixas a cada passo: em telas com escala diferente o Windows arredonda e a janela cresceria.
     drag = { ...anchor, w: n.width, h: n.height, timer: setInterval(follow, 12) }; follow();
@@ -118,7 +136,7 @@ function gazeLoop() {
     if (!avatar?.isVisible() || ctl.isPaused || ctl.store.settings().economy) return;
     const p = screen.getCursorScreenPoint(), b = avatar.getBounds(), k = `${p.x},${p.y}`; if (k === last) return; last = k;
     const c = (v: number) => Math.max(-1, Math.min(1, v));
-    avatar.webContents.send('nexus:gaze', [c((p.x - b.x - b.width / 2) / 700), c((p.y - b.y - b.height * 0.4) / 500)]);
+    avatar.webContents.send('nexus:gaze', [c((p.x - b.x - b.width / 2) / 600), c((p.y - b.y - b.height * 0.4) / 500)]);
   }, 120);
   if (process.platform !== 'win32') return;
   // O Windows avisa o movimento sobre a janela "atravessável" por um gancho que outro programa pode bloquear.
@@ -138,7 +156,7 @@ app.on('web-contents-created', (_e, c) => { c.setWindowOpenHandler(() => ({ acti
 app.on('second-instance', () => { if (avatar && !avatar.isVisible()) toggleAvatar(); openPanel(); });
 app.on('window-all-closed', () => { /* continua na bandeja */ });
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => { stopDrag(); ctl?.dispose(); });
+app.on('will-quit', () => { life?.dispose(); stopDrag(); ctl?.dispose(); });
 
 void app.whenReady().then(() => {
   serve(); Menu.setApplicationMenu(null);
@@ -147,12 +165,15 @@ void app.whenReady().then(() => {
   const micOk = (wc: Electron.WebContents | null, perm: string, types?: readonly string[]) => perm === 'media' && wc === panel?.webContents && !(types ?? []).includes('video');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(micOk(wc, perm, (d as { mediaTypes?: string[] }).mediaTypes)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, _o, d) => micOk(wc, perm, d.mediaType ? [d.mediaType] : []));
-  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged }, app.getPath('userData'), { extension: path.join(resources, 'extension'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') });
+  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') });
   // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.
   if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
   nativeTheme.themeSource = ctl.store.settings().theme;
   ipcMain.handle('nexus:request', (e, name, input) => ctl.handle(e, name, input));
   wireAvatar(); createAvatar(); createPanel(); gazeLoop();
+  const still = () => ctl.store.settings().motion === 'reduced' || (ctl.store.settings().motion === 'system' && systemPreferences.getAnimationSettings().prefersReducedMotion);
+  life = new LifeEngine({ window: () => avatar, size: () => dims(ctl.store.settings().avatarSize), home: () => home, idle: () => (!app.isPackaged && process.env.NEXUS_TEST_IDLE ? Number(fs.readFileSync(process.env.NEXUS_TEST_IDLE, 'utf8')) : powerMonitor.getSystemIdleTime()),
+    allowed: () => ctl.store.settings().livingMode && !ctl.store.settings().economy && ctl.isIdle && !drag && !userBusy(), canFly: () => !still(), send: (l) => avatar?.webContents.send('nexus:life', l) });
   tray = new Tray(icon().resize({ width: 32, height: 32 })); tray.on('click', () => openPanel()); rebuildTray();
   powerMonitor.on('lock-screen', () => ctl.setPaused(true, 'lock')); powerMonitor.on('unlock-screen', () => ctl.setPaused(false, 'lock'));
   powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });

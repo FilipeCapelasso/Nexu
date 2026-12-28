@@ -11,6 +11,8 @@ export interface QueueDeps {
   /** Resolve true somente por ação da pessoa. */
   approve: (t: TaskView, signal: AbortSignal) => Promise<boolean>;
   isPaused: () => boolean;
+  /** Modo livre: executa sem pedir aprovação. */
+  isFree?: () => boolean;
   onChange: (t: TaskView) => void;
   timeoutMs?: number;
 }
@@ -26,7 +28,7 @@ export class TaskQueue {
   wait(id: string) { return this.tasks.get(id)?.settled ?? null; }
 
   submit(op: Operation, origin: Origin, title: string): TaskView {
-    const d = decide(op, origin, { paused: this.deps.isPaused() });
+    const d = decide(op, origin, { paused: this.deps.isPaused(), free: this.deps.isFree?.() ?? false });
     const view: TaskView = { id: randomUUID(), op: op.op, origin, title, status: 'queued', risk: d.risk, progress: null, plan: null, result: null, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null, undoId: null };
     const abort = new AbortController();
     const entry = { view, op, abort, settled: Promise.resolve(view) };

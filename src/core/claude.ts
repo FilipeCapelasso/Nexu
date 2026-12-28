@@ -43,13 +43,14 @@ export async function probe(file: string | null): Promise<{ version: string | nu
   return { version: v.out.match(/\d+\.\d+\.\d+/)?.[0] ?? null, loggedIn: a.code === null ? null : a.code === 0 };
 }
 
-const TALK = 'Você responde dentro do Claude Nexus, um assistente de mesa pessoal. Responda em português do Brasil, direto e curto, em texto simples. Neste modo você não tem ferramentas e não executa nada no computador; se pedirem uma ação, diga para usar o modo Tarefa.';
-export function taskPrompt(ctx: { apps: AppEntry[]; folders: string[] }): string {
-  return `Você planeja tarefas para o Claude Nexus, um assistente de mesa pessoal no Windows. Você não executa nada: devolve operações, o aplicativo valida cada uma e a pessoa aprova.
+const TALK = 'Você responde dentro do Claude Nexus, um assistente de mesa pessoal. Responda em português do Brasil, direto e curto, em texto simples. A pessoa pode estar ouvindo a resposta em voz alta. Nesta conversa você não tem ferramentas. O Nexus sabe abrir programas, pesquisar na web, organizar pastas e criar documentos quando a frase começa com o pedido, por exemplo "abra a calculadora". Se a conversa vem de uma sessão antiga, continue de onde parou.';
+export function taskPrompt(ctx: { apps: AppEntry[]; folders: string[]; free: boolean }): string {
+  return `Você planeja tarefas para o Claude Nexus, um assistente de mesa pessoal no Windows. Você não executa nada: devolve operações, ${ctx.free ? 'o aplicativo valida e executa cada uma na hora, porque a pessoa liberou todas as ações. Proponha só o que foi pedido' : 'o aplicativo valida cada uma e a pessoa aprova'}.
 Responda em português do Brasil. "reply" é uma frase curta dizendo o que você propõe, sem afirmar que já foi feito. "operations" traz no máximo 5 itens, só destes formatos:
 {"op":"apps.list"} {"op":"app.open","appId":ID} {"op":"window.list"} {"op":"window.focus","title":TRECHO}
 {"op":"file.open","path":CAMINHO} {"op":"folder.organize","path":PASTA,"mode":"type"|"month"}
-{"op":"document.create","folder":PASTA,"name":NOME,"ext":"md"|"txt"|"html"|"csv","content":TEXTO} {"op":"claude.open","target":"tab"|"desktop"}
+{"op":"document.create","folder":PASTA,"name":NOME,"ext":"md"|"txt"|"html"|"csv","content":TEXTO} {"op":"claude.open","target":"chat"|"code"|"desktop"}
+{"op":"web.search","query":TEXTO} {"op":"web.open","url":ENDEREÇO_HTTPS}
 Use apenas programas e pastas desta lista. Se o pedido não couber, devolva "operations":[] e explique em "reply" o que falta.
 Programas: ${JSON.stringify(ctx.apps.map((a) => ({ id: a.id, nome: a.name })))}
 Pastas: ${JSON.stringify(ctx.folders)}`;
@@ -58,9 +59,9 @@ Pastas: ${JSON.stringify(ctx.folders)}`;
 export const PROPOSAL_JSON_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['reply', 'operations'],
   properties: { reply: { type: 'string' }, operations: { type: 'array', maxItems: 5, items: { type: 'object', required: ['op'], properties: {
-    op: { type: 'string', enum: ['apps.list', 'app.open', 'window.list', 'window.focus', 'file.open', 'folder.organize', 'document.create', 'claude.open'] },
+    op: { type: 'string', enum: ['apps.list', 'app.open', 'window.list', 'window.focus', 'file.open', 'folder.organize', 'document.create', 'claude.open', 'web.search', 'web.open'] },
     appId: { type: 'string' }, title: { type: 'string' }, path: { type: 'string' }, mode: { type: 'string', enum: ['type', 'month'] },
-    folder: { type: 'string' }, name: { type: 'string' }, ext: { type: 'string', enum: ['md', 'txt', 'html', 'csv'] }, content: { type: 'string' }, target: { type: 'string', enum: ['tab', 'desktop'] },
+    folder: { type: 'string' }, name: { type: 'string' }, ext: { type: 'string', enum: ['md', 'txt', 'html', 'csv'] }, content: { type: 'string' }, target: { type: 'string', enum: ['tab', 'chat', 'code', 'desktop'] }, query: { type: 'string' }, url: { type: 'string' },
   }, additionalProperties: false } } },
 } as const;
 

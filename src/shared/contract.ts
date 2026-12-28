@@ -4,6 +4,11 @@ import { z } from 'zod';
 export const AVATAR_STATES = ['starting','idle','listening','thinking','working','approval','done','error','offline','paused'] as const;
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
+/** O que o avatar está fazendo com as mãos: por conta própria ou executando um pedido. */
+export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'wave', 'dance'] as const;
+export type Activity = (typeof ACTIVITIES)[number];
+export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado em que as telas de luz aparecem */ side: number; text: string }
+
 const absPath = z.string().min(1).max(1024).refine((s) => !s.includes('\0'), 'caminho inválido');
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
@@ -23,7 +28,10 @@ export const OperationSchema = z.discriminatedUnion('op', [
     op: z.literal('document.create'), folder: absPath,
     name: z.string().min(1).max(80), ext: z.enum(DOC_EXTENSIONS), content: z.string().max(200_000),
   }),
-  z.strictObject({ op: z.literal('claude.open'), target: z.enum(['tab', 'desktop']) }),
+  /** tab: qualquer aba do Claude; chat e code: a aba daquele tipo. Reaproveita a que já estiver aberta. */
+  z.strictObject({ op: z.literal('claude.open'), target: z.enum(['tab', 'chat', 'code', 'desktop']) }),
+  z.strictObject({ op: z.literal('web.search'), query: z.string().trim().min(1).max(200) }),
+  z.strictObject({ op: z.literal('web.open'), url: z.url({ protocol: /^https$/ }).max(2000) }),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
 export type OpName = Operation['op'];
@@ -41,11 +49,18 @@ export const SettingsSchema = z.strictObject({
   notifications: z.boolean(),
   keepAwakeRemote: z.boolean(),
   theme: z.enum(['system', 'light', 'dark']),
+  /** Todos os programas e pastas pessoais liberados, sem pedir aprovação. */
+  freeMode: z.boolean(),
+  livingMode: z.boolean(),
+  wakeWord: z.boolean(),
+  claudeNotices: z.boolean(),
+  autoUpdate: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   clickAction: 'panel', alwaysOnTop: true, autoStart: false, economy: false, motion: 'system', avatarSize: 260,
   memoryEnabled: false, contextEnabled: false, speakReplies: false, notifications: true, keepAwakeRemote: false, theme: 'system',
+  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true,
 };
 
 export type Risk = 'low' | 'medium' | 'high';
@@ -68,10 +83,16 @@ export interface ClaudeStatus {
 }
 export interface RemoteStatus { running: boolean; folder: string | null; startedAt: number | null; note: string }
 export interface VoiceStatus { installed: boolean; installing: boolean; progress: number; error: string | null; sizeMb: number }
+export interface WakeStatus { on: boolean; hearing: boolean; error: string | null }
+export interface UpdateStatus { phase: 'off' | 'idle' | 'checking' | 'downloading' | 'ready' | 'error'; version: string | null; progress: number; detail: string }
+/** Aviso vindo de uma sessão do Claude Code deste computador. */
+export interface Alert { id: string; kind: 'permission' | 'question' | 'done'; session: string; project: string; what: string; at: number }
+export interface Current { kind: 'code' | 'new'; title: string }
 export interface AppState {
   version: string; avatar: AvatarState; avatarDetail: string; paused: boolean; pauseReason: 'user' | 'lock' | null; online: boolean;
   settings: Settings; tasks: TaskView[]; apps: AppEntry[]; folders: string[]; routines: Routine[];
   claude: ClaudeStatus; remote: RemoteStatus; voice: VoiceStatus; context: string | null; platform: string; chatBusy: boolean;
+  activity: Activity; activityText: string; wake: WakeStatus; update: UpdateStatus; alerts: Alert[]; current: Current | null; known: { code: number; chat: number }; setupDone: boolean; ownFolders: string[];
 }
 
 /** canal -> esquema da entrada. Canal fora desta tabela não existe. */
@@ -80,7 +101,7 @@ export const REQUESTS = {
   'task.run': OperationSchema,
   'task.cancel': id,
   'approval.answer': z.strictObject({ taskId: id, approve: z.boolean() }),
-  'chat.send': z.strictObject({ text: z.string().trim().min(1).max(20_000), mode: z.enum(['talk', 'task']) }),
+  'chat.send': z.strictObject({ text: z.string().trim().min(1).max(20_000), mode: z.enum(['auto', 'talk', 'task']) }),
   'chat.stop': z.undefined(),
   'chat.reset': z.undefined(),
   'history.list': z.undefined(),
@@ -107,7 +128,16 @@ export const REQUESTS = {
   'voice.remove': z.undefined(),
   'voice.transcribe': z.strictObject({ sampleRate: z.number().int().min(8000).max(96000), samples: z.instanceof(Float32Array).refine((a) => a.length > 0 && a.length <= 96000 * 60, 'áudio longo demais') }),
   'app.pause': z.boolean(),
-  'app.openExtensionFolder': z.undefined(),
+  'setup.all': z.undefined(),
+  'setup.skip': z.undefined(),
+  'voice.stream': z.custom<Float32Array>((a) => a instanceof Float32Array && a.length > 0 && a.length <= 16000, 'trecho inválido'),
+  'voice.failed': z.string().max(300),
+  'update.check': z.undefined(),
+  'update.install': z.undefined(),
+  'chats.import': z.undefined(),
+  'chats.forget': z.undefined(),
+  'alert.open': id,
+  'alert.clear': z.undefined(),
   'link.open': z.enum(['claude-code', 'claude-desktop', 'remote-docs', 'mobile']),
   'ui.listening': z.boolean(),
   'ui.speaking': z.strictObject({ on: z.boolean(), viseme: z.enum(['rest', 'a', 'e', 'o', 'm']) }),
@@ -121,7 +151,10 @@ export const AVATAR_CHANNELS = ['state.get'] as const satisfies readonly Request
 export type Pushed =
   | { type: 'state'; state: AppState }
   | { type: 'chat.delta'; id: string; text: string }
-  | { type: 'chat.message'; message: ChatMessage }
+  | { type: 'chat.message'; message: ChatMessage; speak: boolean }
+  | { type: 'chat.cleared' }
+  | { type: 'speak'; text: string }
+  | { type: 'chime'; on: boolean }
   | { type: 'viseme'; on: boolean; viseme: 'rest' | 'a' | 'e' | 'o' | 'm' }
   | { type: 'navigate'; section: string };
 

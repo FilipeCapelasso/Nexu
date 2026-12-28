@@ -1,16 +1,32 @@
-import type { AvatarState } from '../../shared/contract';
-export interface Look { glow: string; gap: number; spin: number; lid: number; brow: number; browTilt: number; mouth: Partial<Record<Mouth, number>>; tilt: number; gaze: 'cursor' | 'user' | 'up' | 'down' | 'none'; breathe: number; pulse: number; particles: number; saturation: number }
-export type Mouth = 'aberta' | 'larga' | 'redonda' | 'sorriso' | 'triste' | 'fechada';
-/** gap: distância entre as placas. É o gesto principal: fechada em repouso, aberta quando o pensamento circula. */
+import type { Activity, AvatarState } from '../../shared/contract';
+/** Rosto: olhos e boca são desenhados por luz sobre a laca escura. Cada número é um músculo. */
+export interface Look {
+  glow: string; open: number; happy: number; slant: number; wide: number; smile: number; mouth: number; mouthW: number; blush: number;
+  tilt: number; pitch: number; ears: number; gaze: 'cursor' | 'user' | 'up' | 'down' | 'none' | 'prop'; bob: number; pulse: number; motes: number; hands: Hands; act: Activity;
+}
+export type Hands = 'rest' | 'ear' | 'chin' | 'type' | 'raise' | 'cheer' | 'sad' | 'sleep' | 'wave' | 'fly' | 'swipe' | 'tap' | 'lens' | 'sort';
+const base: Look = { glow: '#ffd27a', open: 0.92, happy: 0, slant: 0, wide: 1, smile: 0.5, mouth: 0, mouthW: 0.5, blush: 0.25, tilt: 0, pitch: 0, ears: 0, gaze: 'cursor', bob: 1, pulse: 0.2, motes: 0.1, hands: 'rest', act: 'none' };
+const L = (p: Partial<Look>): Look => ({ ...base, ...p });
 export const LOOKS: Record<AvatarState, Look> = {
-  starting:  { glow: '#f2c46b', gap: 0.5,   spin: 1.6,  lid: 1,    brow: 0,     browTilt: 0,     mouth: {},                 tilt: 0,     gaze: 'none',   breathe: 0.4, pulse: 0.5, particles: 1,   saturation: 1 },
-  idle:      { glow: '#f2c46b', gap: 0,     spin: 0.12, lid: 0.04, brow: 0.01,   browTilt: 0,     mouth: {},                 tilt: 0,     gaze: 'cursor', breathe: 1,   pulse: 0,   particles: 0.15,saturation: 1 },
-  listening: { glow: '#3fd6c0', gap: 0.02,  spin: 0.3,  lid: 0,    brow: 0.035, browTilt: 0.05,  mouth: { redonda: 0.12 },  tilt: 0.13,  gaze: 'user',   breathe: 0.6, pulse: 1,   particles: 0.25,saturation: 1 },
-  thinking:  { glow: '#5b8cff', gap: 0.1,   spin: 0.9,  lid: 0.25, brow: 0.01,  browTilt: -0.08, mouth: { fechada: 0.7 },   tilt: -0.07, gaze: 'up',     breathe: 0.6, pulse: 0.3, particles: 1,   saturation: 1 },
-  working:   { glow: '#5b8cff', gap: 0.05,  spin: 2.2,  lid: 0.3,  brow: -0.015,browTilt: -0.14, mouth: { fechada: 0.4 },   tilt: 0,     gaze: 'down',   breathe: 0.5, pulse: 0.2, particles: 0.6, saturation: 1 },
-  approval:  { glow: '#ff9d1c', gap: 0.03,  spin: 0,    lid: 0,    brow: 0.055, browTilt: 0.1,   mouth: { redonda: 0.25 },  tilt: 0.06,  gaze: 'user',   breathe: 0.7, pulse: 0.8, particles: 0,   saturation: 1 },
-  done:      { glow: '#58cf86', gap: 0,     spin: 0.5,  lid: 0.3,  brow: 0.03,  browTilt: 0.04,  mouth: { sorriso: 1 },     tilt: 0.04,  gaze: 'user',   breathe: 1,   pulse: 0,   particles: 0.5, saturation: 1 },
-  error:     { glow: '#ff5a44', gap: 0.06,  spin: -0.1, lid: 0.2,  brow: 0.01,  browTilt: 0.22,  mouth: { triste: 1 },      tilt: -0.1,  gaze: 'down',   breathe: 0.6, pulse: 0.4, particles: 0,   saturation: 0.8 },
-  offline:   { glow: '#8fa39b', gap: 0.012, spin: 0.03, lid: 0.55, brow: -0.01, browTilt: 0.05,  mouth: {},                 tilt: 0,     gaze: 'down',   breathe: 0.7, pulse: 0,   particles: 0,   saturation: 0.25 },
-  paused:    { glow: '#6f8a80', gap: 0,     spin: 0,    lid: 1,    brow: -0.02, browTilt: 0.03,  mouth: {},                 tilt: 0.08,  gaze: 'none',   breathe: 0.8, pulse: 0,   particles: 0,   saturation: 0.55 },
+  starting: L({ open: 0, hands: 'sleep', motes: 1, pulse: 1, gaze: 'none', smile: 0.2 }),
+  idle: base,
+  listening: L({ glow: '#58ecd2', open: 1, wide: 1.12, smile: 0.35, mouth: 0.12, mouthW: 0.3, tilt: 0.17, ears: 1, gaze: 'user', pulse: 1, hands: 'ear', motes: 0.3 }),
+  thinking: L({ glow: '#8fb4ff', open: 0.74, slant: 0.1, smile: 0.1, mouthW: 0.3, tilt: -0.13, pitch: 0.1, ears: 0.3, gaze: 'up', pulse: 0.6, hands: 'chin', motes: 0.9 }),
+  working: L({ glow: '#8fb4ff', open: 0.7, slant: 0.16, smile: 0.3, mouthW: 0.35, ears: 0.4, gaze: 'prop', pulse: 0.5, hands: 'type', motes: 0.5, act: 'screen' }),
+  approval: L({ glow: '#ffb03b', open: 1, wide: 1.14, smile: 0.2, mouth: 0.25, mouthW: 0.25, tilt: 0.08, ears: 0.9, gaze: 'user', pulse: 1, hands: 'raise' }),
+  done: L({ glow: '#8df0a8', open: 1, happy: 1, smile: 1, mouth: 0.5, mouthW: 0.6, blush: 0.8, ears: 0.8, gaze: 'user', hands: 'cheer', motes: 1 }),
+  error: L({ glow: '#ff8a70', open: 0.72, slant: -0.42, smile: -0.8, mouthW: 0.4, blush: 0, tilt: -0.1, pitch: -0.14, ears: -0.9, gaze: 'down', bob: 0.5, hands: 'sad', motes: 0 }),
+  offline: L({ glow: '#9fb3c9', open: 0.42, slant: -0.12, smile: -0.05, blush: 0, pitch: -0.06, ears: -0.6, gaze: 'down', bob: 0.5, pulse: 0, motes: 0 }),
+  paused: L({ glow: '#8ea8c4', open: 0, smile: 0.2, mouthW: 0.3, tilt: 0.16, pitch: -0.2, ears: -0.7, gaze: 'none', bob: 0.6, pulse: 0, hands: 'sleep', motes: 0, act: 'sleep' }),
+};
+/** O que ele faz por conta própria, ou enquanto executa um pedido. Muda só o que difere do estado. */
+export const ACTS: Record<Exclude<Activity, 'none'>, Partial<Look>> = {
+  fly: { hands: 'fly', smile: 0.7, ears: -0.5, motes: 0.9, gaze: 'none' },
+  screen: { glow: '#8fe3ff', hands: 'swipe', gaze: 'prop', smile: 0.45, pulse: 0.5 },
+  tabs: { glow: '#8fe3ff', hands: 'tap', gaze: 'prop', smile: 0.8, open: 1, pulse: 0.6 },
+  search: { glow: '#8fe3ff', hands: 'lens', gaze: 'prop', slant: 0.12, smile: 0.35, pulse: 0.6 },
+  files: { glow: '#ffd27a', hands: 'sort', gaze: 'prop', smile: 0.6 },
+  sleep: { open: 0, hands: 'sleep', tilt: 0.16, pitch: -0.2, ears: -0.7, gaze: 'none', smile: 0.25, mouthW: 0.25, pulse: 0, motes: 0, bob: 0.7 },
+  wave: { hands: 'wave', happy: 1, smile: 1, mouth: 0.35, blush: 0.8, gaze: 'user', ears: 0.7 },
+  dance: { hands: 'cheer', happy: 1, smile: 1, mouth: 0.5, blush: 0.8, gaze: 'user', ears: 0.6, motes: 1 },
 };

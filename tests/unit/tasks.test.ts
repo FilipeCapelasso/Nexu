@@ -1,3 +1,4 @@
+import { TMP } from '../fixtures/base';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,10 +16,10 @@ const put = (n: string, c = n) => fs.writeFile(path.join(box, n), c);
 const tree = async (d = box) => (await fs.readdir(d, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name))).sort();
 
 beforeEach(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nexus-')); box = path.join(dir, 'caixa'); outside = path.join(dir, 'fora');
+  dir = await fs.mkdtemp(path.join(TMP, 'nexus-')); box = path.join(dir, 'caixa'); outside = path.join(dir, 'fora');
   await fs.mkdir(box); await fs.mkdir(outside);
   store = new Store(path.join(dir, 'n.db')); store.addFolder(box);
-  platform = { launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), openClaude: vi.fn(async () => 'ok') };
+  platform = { launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), openUrl: vi.fn(async () => {}), openClaude: vi.fn(async () => 'ok') };
   picked = new Set(); paused = false; seen = []; answer = async () => true; approve = vi.fn((t, s) => answer(t, s));
 });
 afterEach(async () => { store.close(); await fs.rm(dir, { recursive: true, force: true }); });

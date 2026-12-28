@@ -1,10 +1,9 @@
-import path from 'node:path';
-import os from 'node:os';
+import { fakeClaude, TMP } from '../fixtures/base';
 import { describe, expect, it } from 'vitest';
 import { ask, buildArgs, childEnv, classify, findClaude, parseProposal, probe } from '../../src/core/claude';
 
-const file = path.resolve('tests/fixtures/fake-claude.mjs');
-const base = { file, cwd: os.tmpdir(), mode: 'talk' as const };
+const file = fakeClaude();
+const base = { file, cwd: TMP, mode: 'talk' as const };
 const sig = () => new AbortController().signal;
 describe('adaptador Claude (com simulador do CLI)', () => {
   it('transmite texto e devolve a sessão', async () => { let d = ''; const r = await ask({ ...base, prompt: 'oi', signal: sig(), onDelta: (t) => { d += t; } }); expect(d).toBe('Olá, tudo pronto.'); expect(r).toMatchObject({ text: 'Olá, tudo pronto.', sessionId: 'sess-1' }); });

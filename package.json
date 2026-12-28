@@ -1,7 +1,7 @@
 {
   "name": "claude-nexus",
   "productName": "Claude Nexus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Assistente desktop pessoal com avatar 3D, integrado ao Claude Code oficial",
   "private": true,
   "license": "UNLICENSED",
@@ -11,7 +11,6 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "avatar": "node scripts/build-avatar.mjs",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",
@@ -20,6 +19,7 @@
     "dist:win": "npm run build && node scripts/package.mjs"
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "koffi": "3.5.1",
     "sherpa-onnx": "2.0.4"
   },

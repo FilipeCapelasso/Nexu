@@ -1,107 +1,112 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { AvatarState } from '../../shared/contract';
-import { LOOKS, type Mouth } from './states';
+import type { Activity, AvatarState, Life } from '../../shared/contract';
+import { buildBody, type Body } from './body';
+import { Props } from './props';
+import { ACTS, LOOKS, type Hands, type Look } from './states';
 
-/** Pintura azul-cobalto sob o esmalte: traços de pincel nas têmporas, na testa e no queixo. */
-function underglaze(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1172; const x = c.getContext('2d')!;
-  x.fillStyle = '#c4d8cb'; x.fillRect(0, 0, c.width, c.height);
-  const P = (u: number, v: number): [number, number] => [((u + 1.2) / 2.4) * c.width, (1 - (v + 1.35) / 2.75) * c.height];
-  const stroke = (pts: [number, number][], w: number, a = 0.85) => { // traço que afina nas pontas
-    const curve = new THREE.CatmullRomCurve3(pts.map(([u, v]) => new THREE.Vector3(u, v, 0))); x.fillStyle = `rgba(24,56,138,${a})`;
-    for (let i = 0; i <= 160; i++) { const t = i / 160, p = curve.getPoint(t), [px, py] = P(p.x, p.y); x.beginPath(); x.arc(px, py, Math.max(0.4, w * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.08)), 0.8)), 0, 7); x.fill(); }
-  };
-  const leaf = (u: number, v: number, r: number, l: number) => { const [px, py] = P(u, v); x.save(); x.translate(px, py); x.rotate(-r); const g = x.createLinearGradient(0, 0, l, 0); g.addColorStop(0, 'rgba(20,48,128,.95)'); g.addColorStop(1, 'rgba(48,96,180,.7)'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.45, -l * 0.3, l, 0); x.quadraticCurveTo(l * 0.45, l * 0.3, 0, 0); x.fill(); x.restore(); };
-  for (const s of [-1, 1]) {
-    stroke([[s * 0.84, 0.0], [s * 0.8, 0.36], [s * 0.64, 0.68], [s * 0.36, 0.9]], 8, 0.95);
-    for (const [u, v, r] of [[0.82, 0.16, 2.3], [0.81, 0.34, 0.9], [0.75, 0.5, 2.6], [0.68, 0.63, 1.1], [0.56, 0.76, 2.9], [0.45, 0.85, 1.5], [0.36, 0.9, 2.6]] as const) leaf(s * u, v, s > 0 ? r : Math.PI - r, 84);
-    stroke([[s * 0.12, -1.08], [s * 0.24, -1.0], [s * 0.3, -0.9]], 5, 0.85);
-  }
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; leaf(Math.cos(a) * 0.02, 0.7 + Math.sin(a) * 0.02, a, 74); }
-  const [dx, dy] = P(0, 0.7); x.fillStyle = '#d8a64a'; x.beginPath(); x.arc(dx, dy, 13, 0, 7); x.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = true; return t;
-}
 const damp = THREE.MathUtils.damp;
-interface Plate { o: THREE.Object3D; home: THREE.Vector3; dir: THREE.Vector3; axis: THREE.Vector3; phase: number; k: number; from: THREE.Vector3 }
+type V = 'rest' | 'a' | 'e' | 'o' | 'm';
+/** posição (x para fora), rotação e curvatura dos dedos de uma mão */
+interface Pose { x: number; y: number; z: number; rx: number; ry: number; rz: number; curl: number; point?: number }
+const P = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, curl = 0.35, point = 0): Pose => ({ x, y, z, rx, ry, rz, curl, point });
 
 export class AvatarScene {
-  private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(24, 1 / 1.24, 0.1, 30);
-  private face!: THREE.Object3D; private plates: Plate[] = []; private get: Record<string, THREE.Object3D> = {};
-  private glow = new THREE.Color(LOOKS.starting.glow); private coreMat = new THREE.ShaderMaterial({ uniforms: { glow: { value: this.glow }, power: { value: 1 }, time: { value: 0 } }, vertexShader: 'varying vec3 n;varying vec3 p;void main(){n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=position;gl_Position=projectionMatrix*m;}', fragmentShader: 'uniform vec3 glow;uniform float power;uniform float time;varying vec3 n;varying vec3 p;void main(){float v=.5+.5*sin(p.y*7.-time*1.6+sin(p.x*5.+time)*1.4);gl_FragColor=vec4(glow*(.35+.65*v)*power+vec3(.012,.03,.028),1.);\n#include <colorspace_fragment>\n}' });
-  private iris!: THREE.MeshStandardMaterial; private ring!: THREE.MeshStandardMaterial; private glaze!: THREE.MeshPhysicalMaterial; private light = new THREE.PointLight('#f2c46b', 0, 6);
-  private motes!: THREE.Points; private moteMat = new THREE.PointsMaterial({ size: 0.06, color: '#e8c069', transparent: true, opacity: 0, depthWrite: false });
-  private state: AvatarState = 'starting'; private since = 0; private t = 0; private last = 0; private frame = 0; private raf = 0; private acc = 0;
-  private cur = { gap: 0.9, lid: 1, brow: 0, browTilt: 0, tilt: 0, spin: 0, gx: 0, gy: 0, pulse: 0, parts: 0, sat: 1, mouth: { aberta: 0, larga: 0, redonda: 0, sorriso: 0, triste: 0, fechada: 0 } as Record<Mouth, number> };
-  private blinkAt = 2.5; private blink = 0; private saccade: [number, number] = [0, 0]; private saccadeAt = 0; private cursor: [number, number] = [0, 0]; private visemes: Partial<Record<Mouth, number>> | null = null;
+  private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(20, 1.2, 0.1, 40); private b!: Body; private props = new Props(); private rig = new THREE.Group(); private light = new THREE.PointLight('#ffd27a', 0, 5);
+  private motes!: THREE.Points; private moteMat = new THREE.PointsMaterial({ size: 0.05, color: '#f0c25e', transparent: true, opacity: 0, depthWrite: false });
+  private state: AvatarState = 'starting'; private act: Activity = 'none'; private life: Life = { act: 'none', vx: 0, vy: 0, side: -1, text: '' }; private since = 0; private t = 0; private last = 0; private frame = 0; private raf = 0; private acc = 0;
+  private c = { open: 0, happy: 0, slant: 0, wide: 1, smile: 0.3, mouth: 0, mouthW: 0.4, blush: 0, tilt: 0, pitch: 0, ears: 0, yaw: 0, nod: 0, gx: 0, gy: 0, pulse: 0, motes: 0, bob: 1, bodyYaw: 0, shift: 0, lean: 0, vx: 0, vy: 0, spin: 0 };
+  private hands = [0, 1].map(() => ({ ...P(0.6, -0.3, 0.2) })); private hv = [new THREE.Vector3(), new THREE.Vector3()]; private blinkAt = 2.5; private blink = 0; private saccade: [number, number] = [0, 0]; private saccadeAt = 0; private cursor: [number, number] = [0, 0]; private viseme: V | null = null; private wind = new THREE.Vector3();
   economy = false; reduced = false; fps = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
-    this.camera.position.set(0, -0.06, 9.2);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1; this.camera.position.set(0, 0.2, 10.2); this.camera.lookAt(0, 0.2, 0);
   }
-  async load(url: string) {
-    const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.55; pm.dispose();
-    const key = new THREE.DirectionalLight('#fff4e0', 2.1); key.position.set(-2.4, 3, 4); const rim = new THREE.DirectionalLight('#9fc4ff', 1.3); rim.position.set(3, 1, -1.5); this.light.position.set(0, 0, 0.2); this.scene.add(key, rim);
-    const { scene } = await new GLTFLoader().loadAsync(url); this.face = scene.getObjectByName('rosto') ?? scene; this.scene.add(this.face); this.face.add(this.light);
-    this.glaze = new THREE.MeshPhysicalMaterial({ map: underglaze(), roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.2 });
-    const lid = new THREE.MeshPhysicalMaterial({ color: '#a9c4b5', roughness: 0.4, clearcoat: 0.9, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
-    this.face.traverse((o) => { this.get[o.name] = o; const m = o as THREE.Mesh; if (!m.isMesh) return; const n = (m.material as THREE.Material).name; if (n === 'porcelana') m.material = o.name.startsWith('palpebra') ? lid : this.glaze; if (n === 'nucleo') m.material = this.coreMat; if (n === 'iris') { this.iris = m.material as THREE.MeshStandardMaterial; this.iris.emissiveIntensity = 0.95; } if (n === 'ouro') (m.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; if (n === 'anel') this.ring = m.material as THREE.MeshStandardMaterial; if (n === 'labio') m.material = new THREE.MeshPhysicalMaterial({ color: '#7fa594', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 }); });
-    for (const o of this.face.children) if (/^placa_/.test(o.name)) { const i = this.plates.length, h = o.position.clone(), dir = new THREE.Vector3(h.x, h.y * 0.9, 0.35).normalize(); this.plates.push({ o, home: h, dir, axis: new THREE.Vector3(-dir.y, dir.x, 0.3).normalize(), phase: i * 1.7, k: 0.75 + ((i * 37) % 10) / 18, from: new THREE.Vector3() }); }
-    // Olhos, sobrancelhas e boca acompanham a placa em que estão.
-    this.scene.updateMatrixWorld(true); for (const [plate, parts] of [['placa_1', ['olho_R', 'sobrancelha_R']], ['placa_2', ['olho_L', 'sobrancelha_L']], ['placa_5', ['boca', 'boca_interior']]] as const) for (const n of parts) this.get[plate]?.attach(this.get[n]!);
-    const n = 46, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([0, 0, 0], i * 3); const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.motes = new THREE.Points(mg, this.moteMat); this.motes.frustumCulled = false; this.face.add(this.motes);
-    this.resize();
+  async load() {
+    const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.42; pm.dispose();
+    const key = new THREE.DirectionalLight('#fff2dc', 2.3); key.position.set(-2.6, 3.4, 4.2); const rim = new THREE.DirectionalLight('#8fb8ff', 2.2); rim.position.set(3.2, 1.6, -2.4); const fill = new THREE.DirectionalLight('#ffd9b0', 0.4); fill.position.set(2, -2, 3); this.scene.add(key, rim, fill);
+    this.b = buildBody(); this.light.position.set(0, -0.4, 0.75); this.b.root.add(this.light); this.rig.add(this.b.root, this.props.group); this.scene.add(this.rig);
+    const n = 40, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); this.motes = new THREE.Points(g, this.moteMat); this.motes.frustumCulled = false; this.rig.add(this.motes); this.resize();
   }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.economy ? 1 : Math.min(devicePixelRatio, 2)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  setState(s: AvatarState) { if (s === this.state) return; this.state = s; this.since = this.t; if (!this.raf) this.draw(0.016); }
+  setState(s: AvatarState, act: Activity = 'none', text = '') { if (s !== this.state || act !== this.act) this.since = this.t; this.state = s; this.act = act; if (text) this.life.text = text; if (!this.raf) this.draw(0.016); }
+  setLife(l: Life) { if (l.act !== this.life.act) this.since = this.t; this.life = { ...l, text: l.text || this.life.text }; }
   setGaze(g: [number, number]) { this.cursor = g; }
-  setViseme(on: boolean, v: 'rest' | 'a' | 'e' | 'o' | 'm') { this.visemes = on ? ({ rest: { aberta: 0.12 }, a: { aberta: 0.9 }, e: { larga: 0.8, aberta: 0.15 }, o: { redonda: 0.9 }, m: { fechada: 0.9 } } as const)[v] : null; }
-  start() { if (this.raf) return; this.last = performance.now(); const loop = (now: number) => { this.raf = requestAnimationFrame(loop); const dt = (now - this.last) / 1000; const active = this.visemes || this.t - this.since < 2 || !['idle', 'paused', 'offline'].includes(this.state); const target = this.economy ? 15 : this.state === 'paused' && !active ? 12 : active ? 60 : 30; if (dt < 1 / target - 0.004) return; this.last = now; this.draw(Math.min(dt, 0.1)); this.acc += dt; this.frame++; if (this.acc > 1) { this.fps = this.frame / this.acc; this.acc = 0; this.frame = 0; } }; this.raf = requestAnimationFrame(loop); }
+  setViseme(on: boolean, v: V) { this.viseme = on ? v : null; }
+  private look(): Look & { cur: Activity } { const L = LOOKS[this.state]; const cur: Activity = this.act !== 'none' ? this.act : this.state === 'idle' ? this.life.act : L.act; return { ...L, ...(cur !== 'none' && this.state !== 'paused' ? ACTS[cur] : {}), cur }; }
+  start() {
+    if (this.raf) return; this.last = performance.now();
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop); const dt = (now - this.last) / 1000, moving = this.life.act !== 'none' && this.life.act !== 'sleep'; const active = this.viseme || moving || this.t - this.since < 2 || !['idle', 'paused', 'offline'].includes(this.state);
+      const target = this.economy ? 15 : this.state === 'paused' && this.t - this.since > 3 ? 10 : active ? 60 : 30; if (dt < 1 / target - 0.004) return;
+      this.last = now; this.draw(Math.min(dt, 0.1)); this.acc += dt; this.frame++; if (this.acc >= 1) { this.fps = this.frame / this.acc; this.acc = 0; this.frame = 0; }
+    }; this.raf = requestAnimationFrame(loop);
+  }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   /** Avança e desenha de uma vez; usado nos testes e nas capturas. */
   step(seconds: number) { for (let i = 0; i < seconds * 30; i++) this.advance(1 / 30); this.renderer.render(this.scene, this.camera); }
   private draw(dt: number) { this.advance(dt); this.renderer.render(this.scene, this.camera); }
 
-  private advance(dt: number) {
-    this.t += dt; const t = this.t, L = LOOKS[this.state], c = this.cur, calm = this.reduced ? 0 : 1, age = t - this.since, k = this.reduced ? 30 : 5;
-    const d = (a: number, b: number, l = k) => damp(a, b, l, dt);
-    c.gap = d(c.gap, L.gap, this.state === 'starting' ? 1.2 : 4); c.brow = d(c.brow, L.brow); c.browTilt = d(c.browTilt, L.browTilt); c.tilt = d(c.tilt, L.tilt, 3.5); c.spin = d(c.spin, L.spin * calm, 2.5); c.pulse = d(c.pulse, L.pulse); c.parts = d(c.parts, this.economy || this.reduced ? 0 : L.particles, 2.5); c.sat = d(c.sat, L.saturation, 3);
-    this.glow.lerp(new THREE.Color(L.glow), 1 - Math.exp(-6 * dt));
-    // olhar
-    if (t > this.saccadeAt) { this.saccadeAt = t + 1.4 + Math.random() * 2.8; this.saccade = [(Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.18]; }
-    const goal: [number, number] = L.gaze === 'cursor' ? [this.cursor[0] + this.saccade[0] * calm, -this.cursor[1] + this.saccade[1] * calm] : L.gaze === 'up' ? [-0.55 + this.saccade[0] * calm, 0.6] : L.gaze === 'down' ? [this.saccade[0] * 2 * calm, -0.55] : [0, 0];
-    c.gx = d(c.gx, goal[0], 11); c.gy = d(c.gy, goal[1], 11);
-    for (const s of ['L', 'R']) { const i = this.get[`iris_${s}`]; if (i) { const k = Number(this.get[`olho_${s}`]?.userData.inclinacao ?? 0); i.position.set(c.gx * 0.085, 0.012 + c.gy * 0.03, 0.05 + k * c.gx * 0.085); i.rotation.y = -Math.atan(k) * 0.85; const w = this.state === 'listening' || this.state === 'approval' ? 1.12 : 1; i.scale.setScalar(damp(i.scale.x, w, 8, dt)); } }
-    // piscadas
-    if (L.lid < 0.9 && t > this.blinkAt) { this.blink = 1; this.blinkAt = t + 2.2 + Math.random() * 4 + (Math.random() < 0.15 ? -2 : 0); }
-    this.blink = Math.max(0, this.blink - dt * 6.5); const bl = Math.sin(Math.min(1, this.blink) * Math.PI);
-    c.lid = d(c.lid, L.lid, 7); const shut = Math.min(1, c.lid + bl * (1 - c.lid));
-    for (const s of ['L', 'R']) { const p = this.get[`palpebra_${s}`] as THREE.Mesh | undefined; if (p?.morphTargetInfluences) p.morphTargetInfluences[0] = shut; const b = this.get[`sobrancelha_${s}`]; if (b) { b.userData.y ??= b.position.y; b.position.y = b.userData.y + c.brow - bl * 0.008; b.rotation.z = (s === 'L' ? 1 : -1) * c.browTilt * 0.9; } }
-    // boca: a fala tem prioridade sobre a expressão
-    const want = this.visemes ?? L.mouth; for (const m of Object.keys(c.mouth) as Mouth[]) c.mouth[m] = d(c.mouth[m], want[m] ?? 0, this.visemes ? 20 : 7);
-    for (const n of ['boca', 'boca_interior']) { const m = this.get[n] as THREE.Mesh | undefined; if (m?.morphTargetDictionary && m.morphTargetInfluences) for (const key of Object.keys(c.mouth) as Mouth[]) m.morphTargetInfluences[m.morphTargetDictionary[key]!] = c.mouth[key]; }
-    // placas
-    const err = this.state === 'error' ? Math.min(1, age * 2) : 0;
-    for (const [i, p] of this.plates.entries()) {
-      const wob = calm * c.gap * (0.35 * Math.sin(t * 1.3 + p.phase)); const g = c.gap * p.k * 1.5 + wob;
-      p.o.position.copy(p.home).addScaledVector(p.dir, g); p.o.quaternion.setFromAxisAngle(p.axis, (c.gap * 0.55 * Math.sin(t * 0.8 * calm + p.phase)));
-      if (i === 8 || i === 6) { p.o.position.y -= err * (i === 6 ? 0.05 : 0.03); p.o.rotation.z -= err * (i === 6 ? 0.1 : -0.06); }
+  private pose(kind: Hands, i: number, s: number, near: boolean, t: number, age: number, m: number): Pose {
+    const f = this.props.focus, S = (h: number, a = 1) => Math.sin(t * h + i * 2.1) * a * m;
+    switch (kind) {
+      case 'ear': return near ? P(0.78, 0.82, 0.32, 0, s * -0.5, s * -0.35, 0.18) : P(0.62, -0.42, 0.24, 0, 0, s * -0.5, 0.4);
+      case 'chin': return near ? P(0.2, 0.06, 0.92, -0.35, 0, s * 0.35 + S(1.1, 0.05), 0.8, 1) : P(0.34, -0.42, 0.62, 0.2, s * -0.5, s * 1.2, 0.5);
+      case 'type': return P(0.36, -0.3 + Math.max(0, Math.sin(t * 9 + i * 3.1)) * 0.07 * m, 0.78, -1.1, 0, s * 0.12, 0.45);
+      case 'raise': return near ? P(0.86, 0.72 + S(5, 0.05), 0.4, 0, 0, s * -0.12, 0.05, 1) : P(0.6, -0.46, 0.24, 0, 0, s * -0.4, 0.35);
+      case 'cheer': return P(0.86, 0.66 + Math.abs(Math.sin(t * 5.5 + i * 0.6)) * 0.16 * m, 0.34, 0, 0, s * -0.38 + S(5.5, 0.12), 0);
+      case 'sad': return P(0.42, -0.66, 0.42, 0.6, 0, s * 0.5, 0.65);
+      case 'sleep': return P(0.24, -0.34, 0.62, -0.2, s * -0.4, s * 1.0, 0.7);
+      case 'wave': return near ? P(0.92, 0.86, 0.34, 0, 0, s * -0.1 + Math.sin(t * 8.5) * 0.42 * m, 0) : P(0.6, -0.44, 0.24, 0, 0, s * -0.4, 0.35);
+      case 'fly': return P(0.56, -0.62, -0.12, 0.7, 0, s * -0.7 + S(3, 0.08), 0.35);
+      case 'swipe': { const v = (age * 0.36) % 1, e = v < 0.35 ? Math.sin((v / 0.35) * Math.PI) : 0; return near ? P(s * f.x - s * s * 0.12 + e * 0.34, f.y - 0.12, 0.95, -0.25, s * -0.5, s * -0.2 - s * e * 0.5, 0.12, 0.4) : P(0.5, -0.4 + S(1, 0.02), 0.5, 0, s * -0.4, s * 0.7, 0.4); }
+      case 'tap': { const tap = Math.pow(Math.max(0, Math.sin(t * 5.2)), 6) * 0.12 * m; return near ? P(s * f.x - 0.06, f.y - 0.2, 0.86 - tap, -0.35, s * -0.3, s * -0.05, 0.75, 1) : P(0.6, -0.36 + S(1.2, 0.03), 0.3, 0, 0, s * -0.4, 0.3); }
+      case 'lens': return near ? P(s * f.x + 0.2, f.y - 0.42, 0.78, 0, s * -0.3, s * 0.42, 0.95) : P(0.34, 0.0, 0.9, -0.3, 0, s * 0.5, 0.75, 1);
+      case 'sort': return near ? P(0.92 + S(2.4, 0.22), 0.36 + Math.cos(t * 2.4) * 0.16 * m, 0.72, -0.2, s * -0.4, s * -0.35, 0.15) : P(0.42 + S(2.4, 0.1), 0.42 + S(1.9, 0.1), 0.72, -0.2, 0, s * 0.3, 0.2);
+      default: return P(0.64 + S(0.7, 0.015), -0.32 + S(1.25, 0.045), 0.26, 0.1, s * -0.35, s * -0.32 + S(0.9, 0.06), 0.36);
     }
-    // cabeça, anel e luz interna
-    const br = Math.sin(t * 1.5) * calm * L.breathe, beat = 0.5 + 0.5 * Math.sin(t * (this.state === 'approval' ? 4.2 : 6)) * calm;
-    this.face.position.y = br * 0.022; this.face.scale.setScalar(0.985 + br * 0.004 + (this.state === 'done' && !this.reduced ? 0.04 * Math.exp(-age * 5) * Math.sin(age * 16) : 0));
-    this.face.rotation.set(-c.gy * 0.1 + (this.state === 'paused' ? 0.13 : 0) + (this.state === 'approval' ? 0.03 * Math.sin(Math.min(age, 1) * Math.PI * 4) * calm : 0), c.gx * 0.3 + Math.sin(t * 0.45) * 0.045 * calm, c.tilt * 0.8 + Math.sin(t * 0.6) * 0.008 * calm);
-    const ring = this.get.anel; if (ring) { ring.children.forEach((a, i) => { a.rotation.z += dt * c.spin * [1, -0.7, 1.5][i]!; }); ring.scale.setScalar(1 + c.pulse * 0.035 * beat); }
-    if (this.ring) { this.ring.emissive.copy(this.glow); this.ring.emissiveIntensity = 0.35 + 0.9 * c.pulse * beat; }
-    if (this.iris) { this.iris.color.copy(this.glow).multiplyScalar(0.15); this.iris.emissive.copy(this.glow); }
-    this.coreMat.uniforms.time!.value = t * calm; this.coreMat.uniforms.power!.value = 0.55 + c.gap * 3 + c.pulse * 0.6 * beat; this.light.color.copy(this.glow); this.light.intensity = c.gap * 14;
-    this.glaze.color.setScalar(0.72 + 0.28 * c.sat); this.scene.environmentIntensity = 0.4 + 0.15 * c.sat;
-    // lascas de ouro que circulam pelas frestas
-    this.moteMat.opacity = c.parts * 0.9; this.motes.visible = c.parts > 0.02;
-    if (this.motes.visible) { const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const f = i / a.count, u = t * (0.25 + 0.3 * ((i * 7) % 5) / 5) + f * 40, r = 1.12 + 0.24 * Math.sin(i * 12.9) + c.gap; a.setXYZ(i, Math.cos(u) * r, Math.sin(i * 4.1 + t * 0.35) * 1.15, Math.sin(u) * r * 0.6); } a.needsUpdate = true; }
+  }
+  private advance(dt: number) {
+    this.t += dt; const t = this.t, c = this.c, b = this.b, L = this.look(), m = this.reduced ? 0 : 1, age = t - this.since, side = this.life.side, quick = this.reduced ? 30 : 1, d = (k: keyof typeof c, v: number, l = 6) => { c[k] = damp(c[k], v, l * quick, dt); };
+    d('vx', this.life.act === 'fly' ? this.life.vx * m : 0, 7); d('vy', this.life.act === 'fly' ? this.life.vy * m : 0, 7); const speed = Math.min(1, Math.hypot(c.vx, c.vy));
+    this.props.update(L.cur, side, t, dt, this.life.text); const f = this.props.focus, prop = L.gaze === 'prop';
+    // olhar e cabeça
+    if (t > this.saccadeAt) { this.saccadeAt = t + 1.2 + Math.random() * 2.6; this.saccade = [(Math.random() - 0.5) * 0.3 * m, (Math.random() - 0.5) * 0.2 * m]; }
+    const sc = this.saccade, look: [number, number] = L.gaze === 'cursor' ? [this.cursor[0] + sc[0], -this.cursor[1] + sc[1]] : L.gaze === 'up' ? [-0.5 + sc[0], 0.7] : L.gaze === 'down' ? [sc[0], -0.65] : prop ? [side * 0.62 + sc[0] * 0.8, THREE.MathUtils.clamp((f.y - 0.3) * 1.6, -0.8, 0.8)] : L.cur === 'fly' ? [c.vx * 0.9, c.vy * 0.6] : [0, 0];
+    d('gx', look[0], 12); d('gy', look[1], 12);
+    d('yaw', prop ? side * 0.56 : L.cur === 'fly' ? c.vx * 0.7 : c.gx * 0.34, 5); d('nod', prop ? (f.y - 0.4) * 0.22 : c.gy * 0.18, 5);
+    d('bodyYaw', prop ? side * 0.36 : L.cur === 'fly' ? c.vx * 0.55 : c.gx * 0.1, 4); d('lean', L.cur === 'fly' ? -c.vx * 0.42 : 0, 5);
+    for (const k of ['open', 'happy', 'slant', 'wide', 'smile', 'blush', 'tilt', 'pitch', 'pulse', 'motes', 'bob'] as const) d(k, k === 'motes' && (this.economy || this.reduced) ? 0 : L[k], k === 'open' ? 11 : 7);
+    const talk = this.viseme && ({ rest: [0.1, 0.45], a: [1, 0.55], e: [0.45, 0.9], o: [0.95, 0.15], m: [0, 0.35] } as const)[this.viseme]; d('mouth', talk ? talk[0] : L.mouth, talk ? 24 : 8); d('mouthW', talk ? talk[1] : L.mouthW, talk ? 24 : 8);
+    if (L.open > 0.2 && t > this.blinkAt) { this.blink = 1; this.blinkAt = t + 2 + Math.random() * 4 - (Math.random() < 0.18 ? 1.8 : 0); }
+    this.blink = Math.max(0, this.blink - dt * 7); const bl = Math.sin(this.blink * Math.PI) * (1 - c.happy);
+    const u = b.face; u.uGlow.value.lerp(new THREE.Color(L.glow), 1 - Math.exp(-7 * dt)); u.uEye.value.set(c.open, c.happy, c.slant, c.wide); u.uMouth.value.set(c.smile, c.mouth, c.mouthW, c.blush); u.uGaze.value.set(c.gx * 0.13, c.gy * 0.085, 0, 0); u.uBlink.value.set(bl, bl); u.uTime.value = t * m;
+    // corpo: flutua, inclina no voo e arrasta a cauda
+    if (L.cur === 'dance' && m) c.spin += dt * (age % 4 > 2.6 ? 8.976 * 0.5 : 0); else c.spin = damp(c.spin, Math.round(c.spin / (Math.PI * 2)) * Math.PI * 2, 6, dt);
+    const br = Math.sin(t * 1.55) * m * c.bob, hop = L.cur === 'dance' || this.state === 'done' ? Math.abs(Math.sin(t * 5.5)) * 0.09 * m : 0;
+    d('shift', prop ? -side * 0.42 : 0, 4); this.rig.position.x = c.shift;
+    this.rig.position.y = -0.03 + br * 0.045 + hop; b.root.rotation.set(L.cur === 'fly' ? speed * 0.12 - c.vy * 0.18 : 0, c.bodyYaw + c.spin, c.lean + Math.sin(t * 0.8) * 0.02 * m);
+    b.head.rotation.set(-(c.nod + c.pitch) + Math.sin(t * 1.55 - 0.6) * 0.012 * m, c.yaw - c.bodyYaw * 0.35, c.tilt * (prop ? 1 : 1) + Math.sin(t * 0.63) * 0.018 * m - c.lean * 0.35); b.head.position.y = 0.78 + Math.sin(t * 1.55 - 0.5) * 0.014 * m;
+    const talkNod = this.viseme ? Math.sin(t * 6) * 0.02 : 0; b.head.rotation.x += talkNod;
+    d('ears', L.ears, 6); b.ears.forEach((e, i) => { const s = i ? 1 : -1, tw = Math.pow(Math.max(0, Math.sin(t * 0.9 + i * 2.4)), 40) * 0.25 * m; e.rotation.set(-0.1 - speed * 0.5 + Math.sin(t * 1.55 - 1 + i * 0.3) * 0.03 * m, 0, s * -(0.24 + (c.ears < 0 ? -c.ears * 0.95 : -c.ears * 0.16) + tw)); });
+    b.bend.value.x = damp(b.bend.value.x, -c.vx * 0.55 + Math.sin(t * 1.2) * 0.09 * m, 5, dt); b.bend.value.y = damp(b.bend.value.y, -speed * 0.35 - 0.08 + Math.cos(t * 0.9) * 0.05 * m, 5, dt);
+    // mãos com mola, para chegar com peso
+    b.hands.forEach((h, i) => {
+      const s = i ? 1 : -1, near = L.hands === 'chin' ? s !== side : L.gaze === 'prop' || L.hands === 'wave' || L.hands === 'raise' || L.hands === 'ear' ? s === side : s === 1, q = this.pose(L.hands, i, s, near, t, age, m), o = this.hands[i]!, v = this.hv[i]!;
+      const stiff = m ? 90 : 900, dampK = m ? 14 : 60, st = Math.min(dt, 1 / 30); v.x += ((q.x * s - o.x) * stiff - v.x * dampK) * st; v.y += ((q.y - o.y) * stiff - v.y * dampK) * st; v.z += ((q.z - o.z) * stiff - v.z * dampK) * st; o.x += v.x * st; o.y += v.y * st; o.z += v.z * st;
+      for (const k of ['rx', 'ry', 'rz', 'curl', 'point'] as const) o[k] = damp(o[k] ?? 0, q[k] ?? 0, 9 * quick, dt);
+      h.o.position.set(o.x, o.y, o.z); h.o.rotation.set(o.rx, o.ry, o.rz); h.fingers.forEach((g, j) => { const idx = i ? j === 0 : j === 2; g.rotation.x = -(idx ? o.curl * (1 - (o.point ?? 0)) : o.curl) * 1.9; }); h.thumb.rotation.x = -o.curl * 0.6;
+    });
+    // As mãos ficam no espaço dos objetos quando mexem neles; o giro do corpo não as arrasta.
+    if (prop) { const y = b.root.rotation.y; for (const h of b.hands) { const p = h.o.position, x = p.x * Math.cos(-y) + p.z * Math.sin(-y), z = -p.x * Math.sin(-y) + p.z * Math.cos(-y); p.x = x; p.z = z; h.o.rotation.y -= y; } }
+    // Uma brisa constante sopra o cachecol para o lado livre, longe das telas.
+    this.wind.set(-c.vx * 34 - side * (1 - speed) * (4.6 + Math.sin(t * 0.7) * 1.3) * (0.35 + 0.65 * m), -c.vy * 14, -speed * 12); b.ribbons.forEach((r, i) => r.update(new THREE.Vector3(-side * (i ? 0.2 : 0.3), -0.05 - i * 0.05, -0.27), this.wind, t, dt, m));
+    // luz do peito
+    const beat = 0.5 + 0.5 * Math.sin(t * (this.state === 'approval' ? 5 : 2.6)) * m; this.light.color.copy(u.uGlow.value); this.light.intensity = 0.6 + c.pulse * 1.8 * beat; for (const g of b.seams) { g.emissive.copy(u.uGlow.value); g.emissiveIntensity = 0.35 + c.pulse * 1.7 * beat; }
+    const dull = this.state === 'offline' || this.state === 'paused' ? 0.72 : 1; for (const g of b.glazes) g.color.setScalar(damp(g.color.r, dull, 4, dt));
+    this.moteMat.opacity = c.motes * 0.95; this.motes.visible = c.motes > 0.02;
+    if (this.motes.visible) { const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const k = i / a.count, v = (t * (0.16 + 0.12 * ((i * 7) % 5)) + k * 9) % 1, r = 0.75 + 0.35 * Math.sin(i * 12.9), w = i * 2.4 + t * 0.5; a.setXYZ(i, Math.cos(w) * r - c.vx * v * 1.6, -1.1 + v * 2.6 - c.vy * v, Math.sin(w) * r * 0.7); } a.needsUpdate = true; }
   }
   info() { return { tris: this.renderer.info.render.triangles, calls: this.renderer.info.render.calls, fps: this.fps }; }
 }

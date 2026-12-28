@@ -30,7 +30,7 @@ test.describe('uso principal', () => {
   test('tarefa do Claude: plano, aprovação, execução e desfazer', async () => {
     for (const f of ['foto.jpg', 'nota.pdf']) fs.writeFileSync(path.join(r.box, f), f);
     await pick(r.app, r.box); await r.panel.getByRole('button', { name: 'Ferramentas' }).click(); await r.panel.getByRole('button', { name: 'Liberar uma pasta' }).click(); await expect(r.panel.locator('.item .path')).toContainText(r.box);
-    await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByText('Pedir tarefa', { exact: true }).click(); await r.panel.getByLabel('Mensagem').fill(`organize PASTA=${r.box}`); await r.panel.getByRole('button', { name: 'Enviar' }).click();
+    await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByLabel('Mensagem').fill(`organize PASTA=${r.box}`); await r.panel.getByRole('button', { name: 'Enviar' }).click();
     const card = r.panel.getByRole('region', { name: 'Aprovação necessária' }); await expect(card).toContainText('vai para Imagens/foto.jpg'); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
     await expect.poll(async () => (await r.avatar.locator('#tag').textContent())).toContain('Esperando você');
     await card.getByRole('button', { name: 'Aprovar', exact: true }).click(); await expect.poll(() => files(r.box)).toEqual(['Documentos/nota.pdf', 'Imagens/foto.jpg']);
@@ -60,7 +60,7 @@ test.describe('uso principal', () => {
   test('abrir Claude: endereço certo no navegador padrão', async () => {
     await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; });
     await req(r.panel, 'settings.set', { clickAction: 'tab' }); await r.avatar.evaluate(() => (window as any).nexusAvatar.click());
-    await expect.poll(() => r.app.evaluate(() => (globalThis as any).urls)).toEqual(['https://claude.ai/#nexus-focus']);
+    await expect.poll(() => r.app.evaluate(() => (globalThis as any).urls)).toEqual(['https://claude.ai/new']);
     const d = await req(r.panel, 'task.run', { op: 'claude.open', target: 'desktop' }); await expect.poll(async () => (await state(r.panel)).tasks.find((t: any) => t.id === d.value).error).toMatch(/não foi encontrado/); await req(r.panel, 'settings.set', { clickAction: 'panel' });
   });
   test('bloqueio da sessão pausa e encerra aprovação; desbloqueio retoma; pausa manual permanece', async () => {
@@ -75,7 +75,7 @@ test.describe('uso principal', () => {
     expect((await req(r.panel, 'memory.save', { kind: 'preferencia', text: 'x' })).ok).toBe(false); await req(r.panel, 'settings.set', { memoryEnabled: true }); await req(r.panel, 'memory.save', { kind: 'preferencia', text: 'respostas curtas' });
     const [m] = (await req(r.panel, 'memory.list')).value; await req(r.panel, 'memory.save', { id: m.id, kind: 'preferencia', text: 'respostas longas' }); expect((await req(r.panel, 'memory.list')).value).toMatchObject([{ id: m.id, text: 'respostas longas' }]); await req(r.panel, 'memory.delete', m.id); expect((await req(r.panel, 'memory.list')).value).toEqual([]);
   });
-  test('tamanho muda dentro dos limites', async () => { await req(r.panel, 'settings.set', { avatarSize: 400 }); await expect.poll(async () => (await bounds(r.app)).width).toBe(400); expect((await req(r.panel, 'settings.set', { avatarSize: 9999 })).ok).toBe(false); await req(r.panel, 'settings.set', { avatarSize: 260 }); });
+  test('tamanho muda dentro dos limites', async () => { await req(r.panel, 'settings.set', { avatarSize: 400 }); await expect.poll(async () => (await bounds(r.app)).height).toBe(600); expect((await req(r.panel, 'settings.set', { avatarSize: 9999 })).ok).toBe(false); await req(r.panel, 'settings.set', { avatarSize: 260 }); });
   test('janela que cai se recupera', async () => {
     await r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('avatar'))!.webContents.forcefullyCrashRenderer());
     await expect.poll(() => r.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => x.isAlwaysOnTop())!; return w.webContents.isCrashed() ? 'caiu' : w.webContents.executeJavaScript('document.documentElement.dataset.mode').catch(() => ''); }), { timeout: 15_000 }).toBe('3d');

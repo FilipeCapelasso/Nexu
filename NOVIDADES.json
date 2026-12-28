@@ -1,0 +1,15 @@
+[
+  {
+    "versao": "0.2.0",
+    "itens": [
+      "Aparência nova: espírito de porcelana com cachecol, mãos, expressões e telas de luz",
+      "Vida própria: quando você para, ele passeia, olha a tela, abre abas, pesquisa, dança e cochila",
+      "Chame por “Parceiro” e fale: ele responde em voz alta",
+      "Todos os programas e ações liberados, sem pedir aprovação",
+      "Volta para a aba do Claude que já está aberta, seja chat ou Code",
+      "Procura o assunto nas nossas conversas e continua de onde paramos",
+      "Avisa quando uma sessão do Claude Code pede permissão, pergunta algo ou termina",
+      "Atualiza sozinho pelo repositório Nexu"
+    ]
+  }
+]

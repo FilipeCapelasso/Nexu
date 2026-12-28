@@ -4,9 +4,10 @@ directories: { output: release, buildResources: build }
 files:
   - dist/**
   - package.json
+  - '!dist/renderer/voz/**'
   - '!**/node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,android}*/**'
   - '!**/node_modules/koffi/{src,vendor,doc,lib}/**'
-extraResources: [{ from: extension, to: extension }, { from: dist/LICENCAS-TERCEIROS.txt, to: LICENCAS-TERCEIROS.txt }]
+extraResources: [{ from: assets/voz, to: voz }, { from: dist/LICENCAS-TERCEIROS.txt, to: LICENCAS-TERCEIROS.txt }]
 asar: true
 electronLanguages: [pt-BR, en-US]
 electronFuses:
@@ -32,4 +33,4 @@ nsis:
   language: '1046'
   include: build/installer.nsh
   artifactName: ClaudeNexus-Setup-${version}.exe
-publish: null
+publish: { provider: github, owner: FilipeCapelasso, repo: Nexu, releaseType: release }
