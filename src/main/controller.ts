@@ -64,7 +64,7 @@ export class Controller {
     this.topics = new Topics(path.join(claudeDir, 'projects')); this.chatsFile = path.join(dataDir, 'chats-importados.json');
     this.voice = new Voice(path.join(dataDir, 'voz'), resources.voiceWorker, resources.vad, () => { this.syncEar(); this.changed(); }, (e) => this.onEar(e));
     this.notices = new Notices(path.join(dataDir, 'avisos'), (n) => void this.onNotice(n));
-    this.updater = new Updater(this.log, () => this.changed(), (v) => this.notify('Atualização pronta', `A versão ${v} entra sozinha quando você se afastar.`, 'ajustes'), () => powerMonitor.getSystemIdleTime() > 120 && !this.busyNow() && !this.ui.panel()?.isFocused(), () => this.store.settings().autoUpdate);
+    this.updater = new Updater(this.log, () => this.changed(), (v) => this.notify('Atualização pronta', `A versão ${v} entra sozinha quando você se afastar.`, 'ajustes'), () => powerMonitor.getSystemIdleTime() > 120 && !this.busyNow(), () => this.store.settings().autoUpdate);
     this.queue = new TaskQueue({
       isFree: () => this.store.settings().freeMode,
       prepare: createPreparer({ store: this.store, pickedFiles: this.picked, free: () => (this.store.settings().freeMode ? { apps: this.installed, folders: this.folders } : { apps: [], folders: [] }), platform: {
@@ -120,7 +120,8 @@ export class Controller {
   private busyNow() { return this.chatAbort !== null || this.remote.running || this.approvals.size > 0 || this.voice.status().installing || this.queue.list().some((t) => !t.finishedAt); }
   /** Livre para passear: nada em andamento e ninguém falando com ele. */
   get isIdle() { return !this.paused && !this.booting && !this.doing && !this.hearing && !this.speaking && !this.flash && !this.chatAbort && !this.listening && !this.queue.list().some((t) => !t.finishedAt); }
-  private async refreshApps() { if (process.platform !== 'win32') return; try { this.installed = await startApps(); this.changed(); } catch (e) { this.log.warn('Lista de programas: ' + (e instanceof Error ? e.message : String(e))); } }
+  private retries = 0;
+  private async refreshApps() { if (process.platform !== 'win32') return; try { this.installed = await startApps(); this.changed(); } catch (e) { this.log.warn('Lista de programas: ' + (e instanceof Error ? e.message : String(e))); if (!this.installed.length && this.retries++ < 5) this.timers.push(setTimeout(() => void this.refreshApps(), 60_000)); } }
   /** Mostra com as mãos o que está sendo feito, mesmo quando a ação termina em um instante. */
   private show(act: Activity, text: string, title: string) { this.doing = { act, text, title, until: Date.now() + 3200 }; clearTimeout(this.doingTimer); this.doingTimer = setTimeout(() => { this.doing = null; this.changed(); }, 3200); this.changed(); }
   private avatar(): [AvatarState, string] {

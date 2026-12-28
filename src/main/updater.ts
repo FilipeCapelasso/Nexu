@@ -11,9 +11,9 @@ export class Updater {
     if (!app.isPackaged || process.platform !== 'win32') return;
     const { autoUpdater: u } = require('electron-updater') as typeof import('electron-updater'); this.up = u;
     u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowDowngrade = false; u.logger = null;
-    u.on('checking-for-update', () => this.set({ phase: 'checking', detail: 'Procurando uma versão nova.' }));
+    u.on('checking-for-update', () => { this.log.info('Procurando atualização'); this.set({ phase: 'checking', detail: 'Procurando uma versão nova.' }); });
     u.on('update-not-available', () => this.set({ phase: 'idle', version: null, detail: `Você está na versão mais recente. Última busca às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` }));
-    u.on('update-available', (i) => this.set({ phase: 'downloading', version: i.version, progress: 0, detail: `Baixando a versão ${i.version}.` }));
+    u.on('update-available', (i) => { this.log.info(`Baixando a versão ${i.version}`); this.set({ phase: 'downloading', version: i.version, progress: 0, detail: `Baixando a versão ${i.version}.` }); });
     u.on('download-progress', (p) => { if (p.percent / 100 - this.status.progress > 0.02) this.set({ progress: p.percent / 100 }); });
     u.on('update-downloaded', (i) => { this.log.info(`Atualização ${i.version} pronta`); this.set({ phase: 'ready', version: i.version, progress: 1, detail: `Versão ${i.version} pronta. Ela entra sozinha quando você se afastar do computador.` }); this.ready(i.version); });
     u.on('error', (e) => { const m = String(e?.message ?? e); this.log.warn('Atualização: ' + m.slice(0, 200)); this.set({ phase: 'error', detail: /404|No published versions|Unable to find latest/i.test(m) ? 'O canal de atualizações não respondeu. O repositório Nexu ainda não está público ou não tem versões publicadas.' : 'Não consegui verificar agora. Tento de novo mais tarde.' }); });

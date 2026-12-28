@@ -39,7 +39,7 @@ export interface TabHit { found: boolean; title?: string; hwnd?: number; tabs: n
 export const findClaudeTab = (target: 'tab' | 'chat' | 'code') => ps('tab', { NEXUS_ALVO: target }) as Promise<TabHit>;
 /** Tudo o que aparece no menu Iniciar, incluindo os apps da Microsoft Store. */
 export async function startApps(): Promise<AppEntry[]> {
-  const r = await ps('apps', {}, 30_000); const list = (Array.isArray(r) ? r : [r]) as { Name?: unknown; AppID?: unknown }[]; const seen = new Set<string>();
+  const r = await ps('apps', {}, 60_000); const list = (Array.isArray(r) ? r : [r]) as { Name?: unknown; AppID?: unknown }[]; const seen = new Set<string>();
   return list.flatMap((a) => {
     const name = String(a.Name ?? '').trim(), id = String(a.AppID ?? ''); if (!name || !id || /[\r\n"\0]/.test(id) || /^https?:/i.test(id) || /\b(uninstall|desinstalar|readme|leia-?me|release notes)\b/i.test(name) || seen.has(name.toLowerCase())) return [];
     seen.add(name.toLowerCase()); return [{ id: 's' + createHash('sha1').update(id).digest('hex').slice(0, 14), name: name.slice(0, 100), path: START_APP + id }];

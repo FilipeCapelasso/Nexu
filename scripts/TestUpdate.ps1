@@ -17,13 +17,14 @@ if (-not (Test-Path $exe)) { throw "Nao instalou em $dir" }
 function Get-Installed { (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion }
 Write-Host "Instalado: $(Get-Installed) em $dir"
 Set-Content (Join-Path $dir 'resources/app-update.yml') "provider: generic`nurl: http://127.0.0.1:8765/`nupdaterCacheDirName: claude-nexus-updater`n"
-$server = Start-Process node -ArgumentList '-e', '"require(''http'').createServer((q,r)=>{const f=''prova/''+decodeURIComponent(q.url.split(''?'')[0].slice(1));const fs=require(''fs'');if(f.includes(''..'')||!fs.existsSync(f)){r.writeHead(404);return r.end()}const s=fs.statSync(f).size,m=/bytes=(\d+)-(\d+)?$/.exec(q.headers.range||'''');if(m){const a=+m[1],b=m[2]?+m[2]:s-1;r.writeHead(206,{''content-range'':`bytes ${a}-${b}/${s}`,''content-length'':b-a+1});fs.createReadStream(f,{start:a,end:b}).pipe(r)}else{r.writeHead(200,{''content-length'':s});fs.createReadStream(f).pipe(r)}}).listen(8765,''127.0.0.1'')"' -PassThru -NoNewWindow
+$server = Start-Process node -ArgumentList 'tests/fixtures/update-server.mjs', 'prova', '8765' -PassThru -NoNewWindow -RedirectStandardOutput prova/servidor.log
 $log = Join-Path $env:LOCALAPPDATA 'ClaudeNexus/logs/nexus.log'
 try {
   Start-Process $exe
   $t = [Diagnostics.Stopwatch]::StartNew()
   while ($t.Elapsed.TotalSeconds -lt 330 -and -not ((Get-Installed) -like "$next*")) { Start-Sleep 3 }
   Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 25
+  Get-Content prova/servidor.log | Select-Object -First 12
   if (-not ((Get-Installed) -like "$next*")) { throw "Nao atualizou. Continua em $(Get-Installed)." }
   Write-Host "Atualizou sozinho para $(Get-Installed) em $([int]$t.Elapsed.TotalSeconds) s"
   for ($i = 0; $i -lt 30 -and -not (Get-Process 'Claude Nexus' -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }

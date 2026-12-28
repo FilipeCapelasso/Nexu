@@ -85,7 +85,9 @@ function Alerts() {
 }
 
 function Chat({ messages, live, reset }: { messages: ChatMessage[]; live: string; reset: () => void }) {
-  const { s, act, go } = useApp(); const [text, setText] = useState(''); const [mic, setMic] = useState<'off' | 'on' | 'busy'>('off');
+  const { s, act, go } = useApp(); const [text, setText] = useState(() => localStorage.getItem('rascunho') ?? '');
+  // O rascunho sobrevive a uma atualização feita enquanto você estava longe.
+  useEffect(() => { localStorage.setItem('rascunho', text); }, [text]); const [mic, setMic] = useState<'off' | 'on' | 'busy'>('off');
   const end = useRef<HTMLDivElement>(null); const ptt = useRef(new PushToTalk()); const holding = useRef(false);
   useEffect(() => { if (messages.length || live) end.current?.scrollIntoView({ block: 'end' }); }, [messages.length, live, s.chatBusy]);
   const send = () => { const t = text.trim(); if (!t || s.chatBusy) return; stopSpeaking(); act(async () => { await call('chat.send', { text: t, mode: 'auto' }); setText(''); }); };

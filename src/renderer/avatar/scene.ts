@@ -11,6 +11,10 @@ type V = 'rest' | 'a' | 'e' | 'o' | 'm';
 interface Pose { x: number; y: number; z: number; rx: number; ry: number; rz: number; curl: number; point?: number }
 const P = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, curl = 0.35, point = 0): Pose => ({ x, y, z, rx, ry, rz, curl, point });
 
+/** Sem placa de vídeo o Chromium desenha pelo processador; aí o avatar precisa pedir bem menos. */
+function softwareGl() {
+  const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; const x = g.getExtension('WEBGL_debug_renderer_info'); const n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|basic render|llvmpipe|softpipe|warp/i.test(n);
+}
 export class AvatarScene {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(20, 1.2, 0.1, 40); private b!: Body; private props = new Props(); private rig = new THREE.Group(); private light = new THREE.PointLight('#ffd27a', 0, 5);
   private motes!: THREE.Points; private moteMat = new THREE.PointsMaterial({ size: 0.05, color: '#f0c25e', transparent: true, opacity: 0, depthWrite: false });
@@ -18,9 +22,12 @@ export class AvatarScene {
   private c = { open: 0, happy: 0, slant: 0, wide: 1, smile: 0.3, mouth: 0, mouthW: 0.4, blush: 0, tilt: 0, pitch: 0, ears: 0, yaw: 0, nod: 0, gx: 0, gy: 0, pulse: 0, motes: 0, bob: 1, bodyYaw: 0, shift: 0, lean: 0, vx: 0, vy: 0, spin: 0 };
   private hands = [0, 1].map(() => ({ ...P(0.6, -0.3, 0.2) })); private hv = [new THREE.Vector3(), new THREE.Vector3()]; private blinkAt = 2.5; private blink = 0; private saccade: [number, number] = [0, 0]; private saccadeAt = 0; private cursor: [number, number] = [0, 0]; private viseme: V | null = null; private wind = new THREE.Vector3();
   economy = false; reduced = false; fps = 0;
+  /** 0 normal, 1 placa fraca, 2 sem placa. Sobe sozinho quando os quadros não acompanham. */
+  private strain = 0; private slow = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false });
+    if (softwareGl()) this.strain = 2;
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: this.strain < 2, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1; this.camera.position.set(0, 0.2, 10.2); this.camera.lookAt(0, 0.2, 0);
   }
   async load() {
@@ -29,7 +36,7 @@ export class AvatarScene {
     this.b = buildBody(); this.light.position.set(0, -0.4, 0.75); this.b.root.add(this.light); this.rig.add(this.b.root, this.props.group); this.scene.add(this.rig);
     const n = 40, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); this.motes = new THREE.Points(g, this.moteMat); this.motes.frustumCulled = false; this.rig.add(this.motes); this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.economy ? 1 : Math.min(devicePixelRatio, 2)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.strain === 2 ? 0.75 : this.economy || this.strain ? 1 : Math.min(devicePixelRatio, 2)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   setState(s: AvatarState, act: Activity = 'none', text = '') { if (s !== this.state || act !== this.act) this.since = this.t; this.state = s; this.act = act; if (text) this.life.text = text; if (!this.raf) this.draw(0.016); }
   setLife(l: Life) { if (l.act !== this.life.act) this.since = this.t; this.life = { ...l, text: l.text || this.life.text }; }
   setGaze(g: [number, number]) { this.cursor = g; }
@@ -39,8 +46,8 @@ export class AvatarScene {
     if (this.raf) return; this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop); const dt = (now - this.last) / 1000, moving = this.life.act !== 'none' && this.life.act !== 'sleep'; const active = this.viseme || moving || this.t - this.since < 2 || !['idle', 'paused', 'offline'].includes(this.state);
-      const target = this.economy ? 15 : this.state === 'paused' && this.t - this.since > 3 ? 10 : active ? 60 : 30; if (dt < 1 / target - 0.004) return;
-      this.last = now; this.draw(Math.min(dt, 0.1)); this.acc += dt; this.frame++; if (this.acc >= 1) { this.fps = this.frame / this.acc; this.acc = 0; this.frame = 0; }
+      const target = this.strain === 2 ? (active ? 12 : 6) : this.economy ? 15 : this.state === 'paused' && this.t - this.since > 3 ? 10 : active ? (this.strain ? 30 : 60) : this.strain ? 20 : 30; if (dt < 1 / target - 0.004) return;
+      this.last = now; this.draw(Math.min(dt, 0.1)); this.acc += dt; this.frame++; if (this.acc >= 1) { this.fps = this.frame / this.acc; this.acc = 0; this.frame = 0; this.slow = active && !this.economy && this.fps < target * 0.55 ? this.slow + 1 : 0; if (this.slow >= 4 && this.strain < 2) { this.strain++; this.slow = 0; this.resize(); } }
     }; this.raf = requestAnimationFrame(loop);
   }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -108,5 +115,5 @@ export class AvatarScene {
     this.moteMat.opacity = c.motes * 0.95; this.motes.visible = c.motes > 0.02;
     if (this.motes.visible) { const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const k = i / a.count, v = (t * (0.16 + 0.12 * ((i * 7) % 5)) + k * 9) % 1, r = 0.75 + 0.35 * Math.sin(i * 12.9), w = i * 2.4 + t * 0.5; a.setXYZ(i, Math.cos(w) * r - c.vx * v * 1.6, -1.1 + v * 2.6 - c.vy * v, Math.sin(w) * r * 0.7); } a.needsUpdate = true; }
   }
-  info() { return { tris: this.renderer.info.render.triangles, calls: this.renderer.info.render.calls, fps: this.fps }; }
+  info() { return { strain: this.strain, tris: this.renderer.info.render.triangles, calls: this.renderer.info.render.calls, fps: this.fps }; }
 }
