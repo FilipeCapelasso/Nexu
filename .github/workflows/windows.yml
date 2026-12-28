@@ -11,6 +11,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-fund --no-audit
-      - { run: 'git show 6ad5024:src/main/guard-worker.ts > src/main/guard-worker.ts', if: startsWith(matrix.v, 'antiga'), shell: bash }
+      - { run: 'git show 6ad5024:src/main/guard-worker.ts > src/main/guard-worker.ts', if: "startsWith(matrix.v, 'antiga')", shell: bash }
       - run: npm run build
       - run: node carga.cjs
