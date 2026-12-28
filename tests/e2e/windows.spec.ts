@@ -7,7 +7,12 @@ test.skip(process.platform !== 'win32', 'somente no Windows');
 test.describe('Windows', () => {
   let r: Rig; const page = (n: string, t: string) => { const f = path.join(r.data, n + '.html'); fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><title>${t}</title><h1>${t}</h1>`); return 'file:///' + f.replace(/\\/g, '/'); };
   test.beforeAll(async () => { r = await launch({ free: true }); await ready(r.panel); await calm(r); await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; }); });
-  test.afterAll(async () => { await r.app.close(); });
+  test.afterAll(async () => {
+    // O Nexus precisa sair mesmo com um programa que ele abriu ainda na tela. Esse programa herda a saída do teste, por isso é fechado antes do close().
+    const p = r.app.process(), out = new Promise<boolean>((ok) => { p.once('exit', () => ok(true)); setTimeout(() => ok(false), 20_000); }); const t0 = Date.now();
+    await r.app.evaluate(({ app }) => { setTimeout(() => app.quit(), 50); }); const left = await out; console.log(`saiu: ${left}, em ${Date.now() - t0} ms`);
+    if (process.env.CI) spawnSync('taskkill', ['/im', 'notepad.exe', '/f']); if (!left) await r.app.close(); expect(left).toBe(true);
+  });
   const urls = () => r.app.evaluate(() => (globalThis as any).urls as string[]);
   const open = async (target: string) => { const t = await req(r.panel, 'task.run', { op: 'claude.open', target }); await expect.poll(async () => (await state(r.panel)).tasks.find((x: any) => x.id === t.value)?.finishedAt, { timeout: 40_000 }).toBeTruthy(); return (await state(r.panel)).tasks.find((x: any) => x.id === t.value); };
 
