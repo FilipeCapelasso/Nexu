@@ -29,7 +29,7 @@ Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testa
 
 | Pedido | Situação | Prova |
 |---|---|---|
-| Atualizar sozinho | passou no Windows | Instalou a 0.2.0, achou a 0.2.1 em um servidor local, baixou, instalou e reabriu em menos de 1 minuto, sem clique. Desinstalou e manteve os dados. **Falta a primeira atualização vinda do GitHub**, que depende de o repositório ser público |
+| Atualizar sozinho | passou no Windows | Instalou a 0.2.0, achou a 0.2.1 em um servidor local, baixou, instalou e reabriu em menos de 1 minuto, sem clique. Desinstalou e manteve os dados. Depois, com o repositório público, uma versão 0.1.99 instalada se trocou sozinha pela 0.2.0 vinda do GitHub em 43 s |
 | Voltar para a aba aberta | passou no Windows | Microsoft Edge real com quatro abas de teste. **Falta com o site do Claude de verdade** |
 | Todos os programas liberados | passou no Windows | 159 itens do menu Iniciar listados e um aberto |
 | Continuar conversas antigas do Code | passou | Claude Code oficial: achou a conversa pelo assunto e lembrou de um código dito nela |
