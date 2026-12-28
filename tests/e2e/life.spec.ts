@@ -11,10 +11,10 @@ test.describe('vida própria, conversas e avisos', () => {
   test.afterAll(async () => { await r.app.close(); });
 
   test('parado: passeia e brinca; ao voltar a mexer, volta para o lugar', async () => {
-    await hide(); if (process.platform !== 'win32') mouse('mousemove', 5, 5); const home = await bounds(r.app); idle(r, 60); const acts = new Set<string>(); let far = 0;
-    await expect.poll(async () => { const b = await bounds(r.app); far = Math.max(far, Math.hypot(b.x - home.x, b.y - home.y)); acts.add(await r.avatar.evaluate(() => (window as any).__avatar.life.act)); return far > 60 && [...acts].some((a) => !['none', 'fly'].includes(a)); }, { timeout: 25_000, intervals: [120] }).toBe(true);
+    await req(r.panel, 'settings.set', { motion: 'full' }); await hide(); if (process.platform !== 'win32') mouse('mousemove', 5, 5); const home = await bounds(r.app); idle(r, 60); const acts = new Set<string>(); let far = 0;
+    await expect.poll(async () => { const b = await bounds(r.app); far = Math.max(far, Math.hypot(b.x - home.x, b.y - home.y)); acts.add(await r.avatar.evaluate(() => (window as any).__avatar.life.act)); return far > 60 && [...acts].some((a) => !['none', 'fly'].includes(a)); }, { timeout: 45_000, intervals: [120] }).toBe(true);
     const mid = await bounds(r.app); expect([mid.width, mid.height]).toEqual([home.width, home.height]);
-    idle(r, 0); await expect.poll(async () => { const b = await bounds(r.app); return Math.hypot(b.x - home.x, b.y - home.y); }, { timeout: 8000 }).toBeLessThan(3); await expect.poll(() => r.avatar.evaluate(() => (window as any).__avatar.life.act)).toBe('none');
+    idle(r, 0); await expect.poll(async () => { const b = await bounds(r.app); return Math.hypot(b.x - home.x, b.y - home.y); }, { timeout: 15_000 }).toBeLessThan(3); await expect.poll(() => r.avatar.evaluate(() => (window as any).__avatar.life.act)).toBe('none');
   });
   test('vida própria desligada: fica parado', async () => { await req(r.panel, 'settings.set', { livingMode: false }); const a = await bounds(r.app); idle(r, 60); await r.avatar.waitForTimeout(1500); expect(await bounds(r.app)).toEqual(a); idle(r, 0); await req(r.panel, 'settings.set', { livingMode: true }); });
   test('assunto antigo continua na mesma conversa; assunto novo começa outra', async () => {

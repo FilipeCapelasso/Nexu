@@ -19,6 +19,10 @@ export class Store {
   private db: DatabaseSync;
   constructor(file: string) {
     this.db = new DatabaseSync(file);
+    // O Windows não deixa renomear um arquivo aberto: sem fechar aqui, o banco danificado não poderia ser posto de lado.
+    try { this.migrate(); } catch (e) { this.db.close(); throw e; }
+  }
+  private migrate() {
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
     const v = (this.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
     for (let i = v; i < MIGRATIONS.length; i++) {

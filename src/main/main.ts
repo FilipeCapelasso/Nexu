@@ -54,6 +54,7 @@ function createAvatar() {
   if (process.platform === 'win32') w.setIgnoreMouseEvents(true, { forward: true });
   w.once('ready-to-show', () => { if (ctl.store.meta('oculto') !== '1') w.showInactive(); });
   w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Avatar caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
+  w.on('closed', () => { avatar = null; });
   void w.loadURL(`${ORIGIN}/avatar.html`);
 }
 function createPanel() {
@@ -62,6 +63,7 @@ function createPanel() {
   for (const ev of ['show', 'moved', 'resized', 'maximize', 'unmaximize'] as const) w.on(ev as 'show', () => setTimeout(makeRoom, 60));
   w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
   w.webContents.on('render-process-gone', (_e, d) => { ctl.log.error(`Painel caiu (${d.reason})`); if (!quitting && !w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.reload(), 1000); });
+  w.on('closed', () => { panel = null; });
   void w.loadURL(`${ORIGIN}/panel.html`);
 }
 /** Tira o avatar de cima da coluna de texto do painel. */

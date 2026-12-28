@@ -25,7 +25,7 @@ test.describe('uso principal', () => {
   });
   test('conversa: transmite a resposta', async () => {
     await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByLabel('Mensagem').fill('oi'); await r.panel.getByRole('button', { name: 'Enviar' }).click();
-    await expect(r.panel.locator('.msg.claude').last()).toContainText('Olá, tudo pronto.');
+    const t0 = Date.now(); await expect(r.panel.locator('.msg.claude').last()).toContainText('Olá, tudo pronto.'); if (process.env.CI) console.log(`resposta do simulador em ${Date.now() - t0} ms`);
   });
   test('tarefa do Claude: plano, aprovação, execução e desfazer', async () => {
     for (const f of ['foto.jpg', 'nota.pdf']) fs.writeFileSync(path.join(r.box, f), f);
@@ -60,7 +60,7 @@ test.describe('uso principal', () => {
   test('abrir Claude: endereço certo no navegador padrão', async () => {
     await r.app.evaluate(({ shell }) => { (globalThis as any).urls = []; (shell as any).openExternal = async (u: string) => { (globalThis as any).urls.push(u); }; });
     await req(r.panel, 'settings.set', { clickAction: 'tab' }); await r.avatar.evaluate(() => (window as any).nexusAvatar.click());
-    await expect.poll(() => r.app.evaluate(() => (globalThis as any).urls)).toEqual(['https://claude.ai/new']);
+    const t0 = Date.now();await expect.poll(() => r.app.evaluate(() => (globalThis as any).urls)).toEqual(['https://claude.ai/new']); if (process.env.CI) console.log(`clique até o Claude em ${Date.now() - t0} ms`);
     const d = await req(r.panel, 'task.run', { op: 'claude.open', target: 'desktop' }); await expect.poll(async () => (await state(r.panel)).tasks.find((t: any) => t.id === d.value).error).toMatch(/não foi encontrado/); await req(r.panel, 'settings.set', { clickAction: 'panel' });
   });
   test('bloqueio da sessão pausa e encerra aprovação; desbloqueio retoma; pausa manual permanece', async () => {
