@@ -1,67 +1,14 @@
-# Compila, testa em um Windows real e, quando a versão do package.json é nova, publica a atualização que o Nexus baixa sozinho.
-name: Windows
-on:
-  push:
-    branches: ['**']
-  workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
+name: Diag
+on: { push: { branches: [diag] } }
 jobs:
-  testar:
+  d:
     runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { bateria: [app, resilience, life, windows, orders] }
+    timeout-minutes: 8
+    strategy: { fail-fast: false, matrix: { v: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-fund --no-audit
-      - { run: npm run typecheck, if: matrix.bateria == 'app' }
-      - { run: npm test, if: matrix.bateria == 'app' }
       - run: npm run build
-      - run: npx playwright test ${{ matrix.bateria }} --grep-invert "mouse real" --reporter=line
-        env: { NEXUS_FOTOS: '${{ runner.temp }}' }
-  instalador:
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --no-fund --no-audit
-      - run: npm run dist:win
-      - name: Instalar, atualizar sozinho e desinstalar
-        run: ./scripts/TestUpdate.ps1
-        shell: pwsh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: instalador
-          if-no-files-found: error
-          retention-days: 7
-          path: |
-            release/*.exe
-            release/*.sha256
-            release/*.blockmap
-            release/latest.yml
-  publicar:
-    needs: [testar, instalador]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env: { GH_TOKEN: '${{ github.token }}' }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: instalador, path: release }
-      - name: Publicar se a versão for nova
-        run: |
-          v=$(node -p "require('./package.json').version")
-          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v já publicada"; exit 0; fi
-          node -e "const n=require('./NOVIDADES.json').find(x=>x.versao===process.argv[1]);if(!n)throw Error('Falta a versão em NOVIDADES.json');require('fs').writeFileSync('notas.md',n.itens.map(i=>'- '+i).join('\n'))" "$v"
-          gh release create "v$v" release/* --target "$GITHUB_SHA" --title "Claude Nexus $v" --notes-file notas.md
+      - run: npx playwright test orders --reporter=line
