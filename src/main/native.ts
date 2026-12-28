@@ -60,15 +60,19 @@ function load(): Api | null {
     foreground() { const h = GetForegroundWindow(); return h ? { title: '', app: app(h) } : null; },
   };
 }
-const get = () => (api === undefined ? (api = load()) : api);
+let failure = '';
+/** Se a ligação com o Windows não carregar, o resto do app continua: abrir o Claude, por exemplo, não depende dela. */
+const get = () => { if (api === undefined) try { api = load(); } catch (e) { failure = e instanceof Error ? e.message : String(e); api = null; } return api; };
+export const loadFailure = () => { get(); return failure; };
+const missing = (what: string) => new Error(failure ? `${what}: a ligação com as janelas do Windows não carregou. Reinstale o Nexus.` : `${what} funciona somente no Windows.`);
 
 export const isSupported = () => get() !== null;
 export function listWindows(): WindowInfo[] {
-  const a = get(); if (!a) throw new Error('Listar janelas funciona somente no Windows.');
+  const a = get(); if (!a) throw missing('Listar janelas');
   return a.list().filter((w) => !/^claude nexus/i.test(w.app)).map(({ title, app }) => ({ title, app }));
 }
 export function focusWindow(part: string): string | null {
-  const a = get(); if (!a) throw new Error('Trocar de janela funciona somente no Windows.');
+  const a = get(); if (!a) throw missing('Trocar de janela');
   const w = a.list().find((x) => x.title.toLowerCase().includes(part.toLowerCase()));
   if (!w) return null;
   a.focus(w.hwnd); return w.title;

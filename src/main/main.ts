@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Controller } from './controller';
 import { LifeEngine } from './life';
 import { userBusy } from './native';
+import { selfTest, wanted } from './selftest';
 import type { Pushed } from '../shared/contract';
 
 const dist = path.join(__dirname, '..');
@@ -181,5 +182,6 @@ void app.whenReady().then(() => {
   powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });
   for (const ev of ['display-removed', 'display-metrics-changed'] as const) screen.on(ev as 'display-removed', () => { if (!drag) settle(); });
   nativeTheme.on('updated', () => { try { panel?.setTitleBarOverlay(overlay()); } catch { /* não existe em todas as plataformas */ } });
+  if (wanted()) { void selfTest(ctl.voice, app.getPath('userData')); return; }
   if (!ctl.store.meta('visto')) { ctl.store.setMeta('visto', '1'); panel!.once('ready-to-show', () => openPanel('conversa')); }
 });

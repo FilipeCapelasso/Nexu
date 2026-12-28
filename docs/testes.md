@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Versão 0.2.0, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
+Versão 0.2.1, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
@@ -38,6 +38,12 @@ Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testa
 | Avisos de permissão | passou | Aviso pelo PowerShell no Windows, com acentos; aviso de término com o Claude Code oficial |
 | Passear quando você para | passou | Sai, brinca, volta. Se o cursor está perto dele, fica onde está para você poder clicar |
 
+## Falha da 0.2.0 no aplicativo instalado
+
+A 0.2.0 saiu com um defeito: uma regra que diminui o instalador descartava parte do `koffi`, o módulo que conversa com as janelas do Windows. Voltar para a aba do Claude e trocar de janela falhavam no aplicativo instalado. As baterias não viram porque testam o código antes de empacotar. A mesma regra já existia na 0.1.0.
+
+Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de cada publicação: janelas, menu Iniciar, abas, atualizador e voz (baixar, transcrever e ligar a escuta). Se um item falhar, a versão não é publicada.
+
 ## Consumo
 
 Medido no Windows, sem placa de vídeo e com 2 núcleos:
@@ -69,7 +75,7 @@ Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Instale a 0.2.0 por cima da anterior e clique em **Ativar tudo**.
+1. Confira em Ajustes se a versão é a 0.2.1 e clique em **Ativar tudo**.
 2. Diga "Parceiro, pesquise motos usadas".
 3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
 4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.

@@ -13,11 +13,17 @@ export interface QueueDeps {
   isPaused: () => boolean;
   /** Modo livre: executa sem pedir aprovação. */
   isFree?: () => boolean;
-  onChange: (t: TaskView) => void;
+  /** Falha interna, para o registro. */ onFault?: (e: Error) => void; onChange: (t: TaskView) => void;
   timeoutMs?: number;
 }
 class Cancelled extends Error {}
 
+/** Falha do próprio programa (módulo ausente, erro de código) não vira texto técnico na tela; o detalhe vai para o registro. */
+export function readable(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  if (e instanceof TypeError || e instanceof ReferenceError || /Cannot find module|Require stack|NODE_MODULE_VERSION/.test(e.message)) return 'Uma peça interna do Nexus falhou. O detalhe ficou no registro.';
+  return e.message;
+}
 export class TaskQueue {
   private tasks = new Map<string, { view: TaskView; op: Operation; abort: AbortController; settled: Promise<TaskView> }>();
   private tail: Promise<unknown> = Promise.resolve();
@@ -77,7 +83,8 @@ export class TaskQueue {
       else this.finish(view, 'done', r.text, null);
     } catch (e) {
       const why = signal.aborted ? signal.reason : e;
-      this.finish(view, why instanceof Cancelled ? 'cancelled' : 'failed', null, why instanceof Error ? why.message : String(why));
+      if (why instanceof Error && readable(why) !== why.message) this.deps.onFault?.(why);
+      this.finish(view, why instanceof Cancelled ? 'cancelled' : 'failed', null, readable(why));
     } finally { clearTimeout(timer); }
     return view;
   }

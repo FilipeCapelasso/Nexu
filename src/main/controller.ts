@@ -65,7 +65,7 @@ export class Controller {
     this.voice = new Voice(path.join(dataDir, 'voz'), resources.voiceWorker, resources.vad, () => { this.syncEar(); this.changed(); }, (e) => this.onEar(e));
     this.notices = new Notices(path.join(dataDir, 'avisos'), (n) => void this.onNotice(n));
     this.updater = new Updater(this.log, () => this.changed(), (v) => this.notify('Atualização pronta', `A versão ${v} entra sozinha quando você se afastar.`, 'ajustes'), () => powerMonitor.getSystemIdleTime() > 120 && !this.busyNow(), () => this.store.settings().autoUpdate);
-    this.queue = new TaskQueue({
+    this.queue = new TaskQueue({ onFault: (e) => this.log.error('Falha interna em uma tarefa', e),
       isFree: () => this.store.settings().freeMode,
       prepare: createPreparer({ store: this.store, pickedFiles: this.picked, free: () => (this.store.settings().freeMode ? { apps: this.installed, folders: this.folders } : { apps: [], folders: [] }), platform: {
         launch: (target) => new Promise((ok, no) => { const menu = target.startsWith(START_APP), exe = menu ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe') : target; const c = spawn(exe, menu ? [target] : [], { detached: true, stdio: 'ignore', shell: false, cwd: path.dirname(exe) }); c.once('error', (e) => no(new Error(`O Windows não abriu o programa (${(e as NodeJS.ErrnoException).code ?? e.message}).`))); c.once('spawn', () => { c.unref(); ok(); }); }),
@@ -95,7 +95,7 @@ export class Controller {
     this.store.setSettings({ claudeNotices: hasHooks(this.settingsFile) }); if (this.store.settings().claudeNotices) this.notices.start();
     this.updater.start(); this.greet(); this.syncEar();
     setTimeout(() => { this.booting = false; this.changed(); }, 2600);
-    this.log.info(`Iniciado ${app.getVersion()} em ${process.platform} ${process.arch}`);
+    this.log.info(`Iniciado ${app.getVersion()} em ${process.platform} ${process.arch}`); const nf = native.loadFailure(); if (nf) this.log.error('A ligação com o Windows não carregou: ' + nf);
   }
   private chatsFile: string;
 

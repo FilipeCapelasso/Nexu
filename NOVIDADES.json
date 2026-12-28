@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.2.1",
+    "itens": [
+      "Corrige o erro “Cannot find module ./src/koffi/index.cjs” ao clicar no avatar ou voltar para uma janela",
+      "Voltar para a aba do Claude, trocar de janela e perceber tela cheia passam a funcionar no aplicativo instalado",
+      "Se alguma peça falhar, a mensagem aparece em português claro"
+    ]
+  },
+  {
     "versao": "0.2.0",
     "itens": [
       "Aparência nova: espírito de porcelana com cachecol, mãos, expressões e telas de luz",

@@ -1,4 +1,4 @@
-# Claude Nexus 0.2.0
+# Claude Nexus 0.2.1
 
 Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
 
@@ -8,13 +8,13 @@ Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que viv
 
 ## Instalar
 
-1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.2.0.exe.sha256`:
+1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.2.1.exe.sha256`:
 
    ```powershell
-   Get-FileHash .\ClaudeNexus-Setup-0.2.0.exe -Algorithm SHA256
+   Get-FileHash .\ClaudeNexus-Setup-0.2.1.exe -Algorithm SHA256
    ```
 
-2. Abra o `ClaudeNexus-Setup-0.2.0.exe`. Ele instala só para o seu usuário e não pede administrador.
+2. Abra o `ClaudeNexus-Setup-0.2.1.exe`. Ele instala só para o seu usuário e não pede administrador.
    O instalador **não tem assinatura digital**, porque isso exige um certificado pago. O Windows deve mostrar "O Windows protegeu o computador". Se o SHA-256 conferiu, use *Mais informações* e *Executar assim mesmo*.
 3. Para conversar com o Claude, instale o Claude Code oficial, se ainda não tiver:
 
