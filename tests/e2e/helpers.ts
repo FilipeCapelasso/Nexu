@@ -21,7 +21,8 @@ export const ready = (p: Page) => expect.poll(async () => (await state(p)).avata
 export const pick = (a: ElectronApplication, p: string) => a.evaluate(({ dialog }, f) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, p);
 /** Diz ao Nexus há quantos segundos ninguém mexe no computador. */
 export const idle = (r: Rig, s: number) => fs.writeFileSync(path.join(r.data, 'parado'), String(s));
-export const files = (d: string) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).sort();
+/** Uma subpasta pode sumir no meio da leitura, enquanto o app desfaz: nesse caso, lê de novo. */
+export const files = (d: string, tries = 5): string[] => { try { return fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).sort(); } catch (e) { if (tries > 0 && (e as NodeJS.ErrnoException).code === 'ENOENT') return files(d, tries - 1); throw e; } };
 export const mouse = (...a: (string | number)[]) => execFileSync('xdotool', a.map(String));
 /** Leva o cursor para um canto: perto do avatar, ele fica parado de propósito para ser clicado. */
 export const away = (x: number, y: number) => { if (process.platform === 'win32') (require('koffi') as typeof import('koffi')).load('user32.dll').func('bool __stdcall SetCursorPos(int x, int y)')(x, y); else mouse('mousemove', x, y); };

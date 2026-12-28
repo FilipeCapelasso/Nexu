@@ -168,7 +168,8 @@ void app.whenReady().then(() => {
   const micOk = (wc: Electron.WebContents | null, perm: string, types?: readonly string[]) => perm === 'media' && wc === panel?.webContents && !(types ?? []).includes('video');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(micOk(wc, perm, (d as { mediaTypes?: string[] }).mediaTypes)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, _o, d) => micOk(wc, perm, d.mediaType ? [d.mediaType] : []));
-  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') });
+  const res = { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs') };
+  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), res);
   // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.
   if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
   nativeTheme.themeSource = ctl.store.settings().theme;
@@ -182,6 +183,6 @@ void app.whenReady().then(() => {
   powerMonitor.on('suspend', () => ctl.setPaused(true, 'lock')); powerMonitor.on('resume', () => { if (powerMonitor.getSystemIdleState(60) !== 'locked') ctl.setPaused(false, 'lock'); });
   for (const ev of ['display-removed', 'display-metrics-changed'] as const) screen.on(ev as 'display-removed', () => { if (!drag) settle(); });
   nativeTheme.on('updated', () => { try { panel?.setTitleBarOverlay(overlay()); } catch { /* não existe em todas as plataformas */ } });
-  if (wanted()) { void selfTest(ctl.voice, app.getPath('userData')); return; }
+  if (wanted()) { void selfTest(res, app.getPath('userData')); return; }
   if (!ctl.store.meta('visto')) { ctl.store.setMeta('visto', '1'); panel!.once('ready-to-show', () => openPanel('conversa')); }
 });
