@@ -21,7 +21,7 @@ Seu computador não participou de nenhum teste.
 | Ordens do celular, ações pela conversa e guarda | 8 de 8 | 9 de 9 |
 | Menu Iniciar, abas do Claude, ações pela conversa, avisos pelo PowerShell | não se aplica | 4 de 4 |
 | Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
-| Voz: baixar, ouvir o chamado, pesquisar, pausar | não repetida na 0.4 (passou na 0.3) | não rodou |
+| Voz: baixar, ouvir o chamado, pesquisar, pausar | 1 de 1, com voz sintética | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
 
 Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
@@ -84,6 +84,7 @@ Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conve
 
 ## Defeitos encontrados no Windows e corrigidos
 
+- Desligar as ordens do celular e sair logo em seguida podia deixar o console do Claude Code aberto, sem dono.
 - Com o banco de dados danificado, o app não abria: o Windows não deixa renomear um arquivo aberto.
 - Ao fechar, sobrava um erro no registro.
 - Sem placa de vídeo, o avatar consumia demais e travava o computador por instantes.
