@@ -36,7 +36,7 @@ const roleOf = (e: IpcMainInvokeEvent | IpcMainEvent): 'avatar' | 'panel' | null
 };
 const prefs = (name: string): Electron.WebPreferences => ({ preload: path.join(dist, 'preload', name), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged });
 
-/** A janela é mais larga que o corpo: sobra espaço para o cachecol e para as telas de luz. */
+/** A janela é mais larga que o rosto: sobra espaço para os rasgos e as cópias da falha. */
 const dims = (s: number) => { const height = Math.round(s * 1.5); return { width: Math.round(height * 1.3), height }; };
 let life: LifeEngine, notice: BrowserWindow | null = null, handsOff = false;
 /** Aviso da guarda: aparece no canto da tela em que o cursor está. */
@@ -76,7 +76,7 @@ function createAvatar() {
   void w.loadURL(`${ORIGIN}/avatar.html`);
 }
 function createPanel() {
-  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#17302c' : '#dfe9e1', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), // A escuta do chamado roda nesta janela mesmo com ela fechada.
+  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#141010' : '#dcd7cd', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), // A escuta do chamado roda nesta janela mesmo com ela fechada.
     webPreferences: { ...prefs('panel.cjs'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }));
   for (const ev of ['show', 'moved', 'resized', 'maximize', 'unmaximize'] as const) w.on(ev as 'show', () => setTimeout(makeRoom, 60));
   w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
@@ -91,7 +91,7 @@ function makeRoom() {
   const x = right + reach <= d.x + d.width + 20 ? right - a.width * 0.24 : left - reach >= d.x - 20 ? left - reach - a.width * 0.03 : null; if (x === null) return;
   avatar.setBounds({ ...keepVisible({ ...a, x: Math.round(x), ...dims(ctl.store.settings().avatarSize) }) }); savePos();
 }
-const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
+const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#e9e2d5', height: 36 } : { color: '#00000000', symbolColor: '#171111', height: 36 });
 const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
 function openPanel(section?: string) {
   if (!panel || ctl.orders.guard.on) return;

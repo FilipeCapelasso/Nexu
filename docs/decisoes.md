@@ -12,7 +12,8 @@
 10. **Tudo liberado por padrão, a pedido do dono.** Vale para a lista fechada de operações, com desfazer. Um botão em Ferramentas volta a pedir aprovação.
 11. **Instalação por usuário, sem administrador.** O auxiliar de elevação que o empacotador inclui por padrão foi retirado.
 12. **Sem assinatura digital.** Exige um certificado pago, que não foi contratado. O SHA-256 permite conferir o arquivo.
-13. **Avatar original.** Espírito de porcelana com emendas douradas, cachecol e mãos soltas, desenhado por código. Não usa marca nem personagem da Anthropic.
+13. **Avatar original.** Só um rosto: máscara de pedra lascada, luz nas rachaduras, dentes demais e falhas de sinal, desenhado por código. Substituiu o espírito de porcelana da 0.2 a pedido do dono, que queria algo bruto e assustador. Não usa marca nem personagem da Anthropic.
+    - As falhas mudam no máximo 11 vezes por segundo, em faixas, e nunca piscam a imagem inteira. Com movimento reduzido, elas e os sustos não acontecem.
 14. **Escuta contínua só local.** A pedido do dono, o microfone fica aberto. Em troca, nada sem o chamado sai do processo de voz.
 15. **Avisos por arquivo, sem porta de rede.** O Claude Code grava o aviso em uma pasta do Nexus, que o lê e apaga.
 16. **Atualização pelo GitHub público.** Um repositório privado exigiria embutir uma credencial no aplicativo.

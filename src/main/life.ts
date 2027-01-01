@@ -4,8 +4,8 @@ import type { Activity, Life } from '../shared/contract';
 
 interface Deps { window: () => BrowserWindow | null; size: () => { width: number; height: number }; home: () => { x: number; y: number }; idle: () => number; allowed: () => boolean; /** Ouvindo, falando ou trabalhando: fica onde está, prestando atenção. */ occupied: () => boolean; canFly: () => boolean; send: (l: Life) => void }
 type Pt = { x: number; y: number };
-/** Onde ficam as mãos fechadas, em alturas de janela: a partir do centro na horizontal e do topo na vertical. */
-export const HAND = { x: 0.158, y: 0.545 };
+/** Onde fica o meio da boca aberta, em alturas de janela a partir do topo. */
+export const BITE = 0.72;
 const SHOW: Activity[] = ['screen', 'tabs', 'search', 'files', 'dance', 'wave'];
 const QUERIES = ['ideias para o fim de semana', 'como as abelhas dançam', 'receita de pão de queijo', 'mapa das estrelas de hoje', 'motos clássicas', 'música para relaxar', 'por que o céu é azul'];
 export class LifeEngine {
@@ -14,7 +14,7 @@ export class LifeEngine {
   dispose() { clearInterval(this.timer); this.halt(); }
   get isAway() { return this.away; }
   private set(p: Partial<Life>) { const n = { ...this.life, ...p }; if (n.act === this.life.act && n.side === this.life.side && Math.abs(n.vx - this.life.vx) < 0.04 && Math.abs(n.vy - this.life.vy) < 0.04 && n.text === this.life.text) return; this.life = n; this.d.send(n); }
-  /** As telas de luz abrem para o lado com mais espaço. */
+  /** O olhar e as cópias do rosto vão para o lado com mais espaço. */
   private side() { const w = this.d.window(); if (!w) return -1; const b = w.getBounds(), a = screen.getDisplayMatching(b).workArea; return b.x + b.width / 2 > a.x + a.width / 2 ? -1 : 1; }
   /** Interrompe tudo e assume a posição atual, por exemplo quando a pessoa arrasta o avatar. */
   release() { if (this.guarding) return; this.halt(); this.away = false; this.until = 0; this.set({ act: 'none', vx: 0, vy: 0 }); }
@@ -23,11 +23,11 @@ export class LifeEngine {
   private guarding = false; private holdUntil = 0; private rounds = 0;
   /** De guarda, a vida própria para: ele fica no posto, faz ronda e corre quando alguém mexe. */
   guard(on: boolean) { this.halt(); this.home = false; this.guarding = on; this.holdUntil = 0; this.away = true; if (on) { this.rounds = Date.now() + 9000; this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() }); } else this.goHome(); }
-  /** Corre até o cursor e fecha as mãos nele. Os números são o ponto entre as duas mãos na pose “hold”. */
+  /** Corre até o cursor e crava os dentes nele: a boca da expressão “hold” para em cima do ponteiro. */
   grab() {
     const w = this.d.window(); if (!w || !this.guarding) return; const first = this.holdUntil < Date.now(); this.holdUntil = Date.now() + 3500; if (!first && (this.fly || this.life.act === 'hold')) return;
     const p = screen.getCursorScreenPoint(), s = this.d.size(), a = screen.getDisplayNearestPoint(p).workArea, side = p.x > a.x + a.width / 2 ? 1 : -1;
-    this.goTo({ x: p.x - s.width / 2 - side * HAND.x * s.height, y: p.y - HAND.y * s.height }, () => { this.holdUntil = Date.now() + 3500; this.set({ act: 'hold', vx: 0, vy: 0, side }); }, 1, 480);
+    this.goTo({ x: p.x - s.width / 2, y: p.y - BITE * s.height }, () => { this.holdUntil = Date.now() + 3500; this.set({ act: 'hold', vx: 0, vy: 0, side }); }, 1, 480);
   }
   private halt() { if (this.flyTimer) clearInterval(this.flyTimer); this.flyTimer = null; this.fly = null; }
   private near(px: number) { const w = this.d.window(); if (!w) return false; const b = w.getBounds(), p = screen.getCursorScreenPoint(); return Math.hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) < px; }

@@ -31,7 +31,7 @@ Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testa
 | Pedido | Situação | Prova |
 |---|---|---|
 | Travar mouse e teclado | passou no Windows | Entrada simulada no sistema: o cursor não saiu do lugar e nenhuma tecla passou. Guarda de 80 s com 18 tentativas de cada tipo, todas contadas. **Falta com um mouse e um teclado físicos** |
-| Correr até o mouse e segurar | passou | O avatar chega ao cursor e fecha as mãos; conferido em imagem no Linux |
+| Correr até o mouse e segurar | passou | O avatar chega ao cursor e crava os dentes nele; a posição da boca foi medida em imagem no Linux |
 | Aviso para quem digita | passou no Windows | “Não pode mexer no teclado até a segunda ordem.”, sem nenhuma dica de como liberar |
 | Só o celular libera | passou no Windows | Pausar, abrir o painel e entrar com a senha do Windows não encerram a guarda |
 | Mexer no computador a distância | passou no Windows | Com a guarda ligada, abriu, digitou e salvou um texto com acentos no Bloco de Notas. Uma tecla física no meio não entrou no texto |

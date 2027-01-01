@@ -127,7 +127,7 @@ export class Controller {
   get isIdle() { return !this.paused && !this.booting && !this.doing && !this.hearing && !this.speaking && !this.flash && !this.chatAbort && !this.listening && !this.queue.list().some((t) => !t.finishedAt); }
   private retries = 0;
   private async refreshApps() { if (process.platform !== 'win32') return; try { this.installed = await startApps(); this.changed(); } catch (e) { this.log.warn('Lista de programas: ' + (e instanceof Error ? e.message : String(e))); if (!this.installed.length && this.retries++ < 5) this.timers.push(setTimeout(() => void this.refreshApps(), 60_000)); } }
-  /** Mostra com as mãos o que está sendo feito, mesmo quando a ação termina em um instante. */
+  /** Mostra no rosto o que está sendo feito, mesmo quando a ação termina em um instante. */
   private show(act: Activity, text: string, title: string, ms = 3200) { this.doing = { act, text, title, until: Date.now() + ms }; clearTimeout(this.doingTimer); this.doingTimer = setTimeout(() => { this.doing = null; this.changed(); }, ms); this.changed(); }
   private avatar(): [AvatarState, string] {
     if (this.booting) return ['starting', 'Iniciando'];

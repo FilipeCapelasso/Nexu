@@ -1,6 +1,6 @@
 # Claude Nexus 0.2.1
 
-Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
+Assistente de mesa para Windows 10 e 11: um rosto de pedra rachada em 3D, com sorriso largo demais e sinal falhando, que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
 
 É um projeto pessoal e independente. Não é um produto da Anthropic.
 

@@ -4,10 +4,10 @@ import { z } from 'zod';
 export const AVATAR_STATES = ['starting','idle','listening','thinking','working','approval','done','error','offline','paused'] as const;
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
-/** O que o avatar está fazendo com as mãos: por conta própria ou executando um pedido. */
+/** O que o avatar está fazendo: por conta própria ou executando um pedido. */
 export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'wave', 'dance', 'guard', 'hold'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
-export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado em que as telas de luz aparecem */ side: number; text: string }
+export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado para onde ele olha e solta as cópias do rosto */ side: number; text: string }
 
 const absPath = z.string().min(1).max(1024).refine((s) => !s.includes('\0'), 'caminho inválido');
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

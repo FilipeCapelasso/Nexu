@@ -12,7 +12,8 @@ const media = matchMedia('(prefers-reduced-motion: reduce)');
 
 function apply(s: AppState) {
   last = s; scene?.setState(s.avatar, s.activity, s.activityText); flat?.set(s.avatar, s.activity !== 'none' ? s.activity : s.avatar === 'idle' ? life.act : 'none');
-  if (scene) { const reduced = s.settings.motion === 'reduced' || (s.settings.motion === 'system' && media.matches); scene.reduced = reduced; if (scene.economy !== s.settings.economy) { scene.economy = s.settings.economy; scene.resize(); } }
+  const reduced = s.settings.motion === 'reduced' || (s.settings.motion === 'system' && media.matches); if (flat) flat.reduced = reduced;
+  if (scene) { scene.reduced = reduced; if (scene.economy !== s.settings.economy) { scene.economy = s.settings.economy; scene.resize(); } }
   const app = s.context && s.avatar === 'idle' ? `Em uso: ${s.context}` : ''; const main = app || LABEL[s.avatar];
   document.documentElement.dataset.ear = s.wake.on && !s.paused ? (s.wake.hearing ? 'hearing' : 'on') : 'off';
   tag.hidden = !main; tag.dataset.state = s.avatar; title.textContent = main;
@@ -41,7 +42,7 @@ media.addEventListener('change', () => last && apply(last));
 
 // Só o rosto e a etiqueta recebem o mouse; o resto da janela transparente deixa o clique passar.
 let over = false, down: { x: number; y: number } | null = null, dragging = false;
-const inside = (e: { clientX: number; clientY: number }) => { const w = innerWidth, h = innerHeight, prop = (last?.activity && last.activity !== 'none') || ['screen', 'tabs', 'search', 'files'].includes(life.act); const cx = w * (0.5 - (prop ? life.side * 0.09 : 0)); const oval = (cy: number, rx: number, ry: number) => ((e.clientX - cx) / (w * rx)) ** 2 + ((e.clientY - h * cy) / (h * ry)) ** 2 < 1; if (oval(0.36, 0.22, 0.25) || oval(0.72, 0.14, 0.24)) return true; if (tag.hidden) return false; const r = tag.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+const inside = (e: { clientX: number; clientY: number }) => { if (((e.clientX / innerWidth - 0.5) / 0.26) ** 2 + ((e.clientY / innerHeight - 0.47) / 0.45) ** 2 < 1) return true; if (tag.hidden) return false; const r = tag.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
 const hover = (now: boolean) => { if (now !== over) { over = now; nexusAvatar.hit(over); } };
 nexusAvatar.onCursor((p) => hover(dragging || down !== null || (p !== null && inside({ clientX: p[0], clientY: p[1] }))));
 addEventListener('pointermove', (e) => { hover(dragging || inside(e)); document.body.style.cursor = dragging ? 'grabbing' : over ? 'pointer' : 'default'; if (down && !dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 5) { dragging = true; nexusAvatar.drag(true); } });
