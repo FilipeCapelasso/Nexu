@@ -37,6 +37,7 @@ As pesquisas ficam em `Documentos\Nexus\pesquisas`.
 | Na hora | Só com o seu toque em *Permitir*, no celular | Nunca |
 |---|---|---|
 | Ver o estado do computador | Tirar foto da tela | Usar o terminal |
+| Mudar volume e música, criar pasta, minimizar e maximizar janelas | Ler, mover, renomear ou mandar arquivos para a Lixeira; fechar janelas; bloquear, reiniciar ou desligar | |
 | Abrir programas, sites, pastas e arquivos | Usar o mouse e o teclado, por até 30 minutos | Passar pela tela de senha |
 | Procurar arquivos pelo nome e organizar pastas | Terminar a guarda | Olhar ou mexer com uma janela de banco, pagamento ou senhas à vista |
 | Pesquisar na web e salvar em `pesquisas` | Ler ou mudar outros arquivos | Digitar em terminal, Executar ou editor do registro |
@@ -49,7 +50,7 @@ A foto da tela vai para o Claude, como qualquer imagem que você manda numa conv
 
 ## Guarda
 
-O mouse e o teclado físicos param de funcionar. Quem mexe no mouse vê o Nexus correr e segurar o cursor. Quem digita vê o aviso “Não pode mexer no teclado até a segunda ordem.” No celular, chega o horário e o número de tentativas, nunca o que foi digitado.
+O mouse e o teclado físicos param de funcionar. Quem mexe no mouse vê o Nexus correr, ficar bravo e prender o cursor. Quem digita vê o aviso “Não pode mexer no teclado até a segunda ordem.” No celular, chega o horário e o número de tentativas, nunca o que foi digitado.
 
 **Só uma ordem sua pelo celular libera:** mande “pode liberar” e toque em Permitir. Se o Nexus estiver no meio de uma espera, pode levar até 5 minutos; tocar em parar e mandar de novo é imediato.
 

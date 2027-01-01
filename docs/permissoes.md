@@ -7,23 +7,39 @@ Em Ferramentas, *Liberar todos os programas e ações* vem ligado. Com ele, toda
 | Listar programas | executa | executa / executa |
 | Abrir o Claude, pesquisar ou abrir uma página | executa | executa / pede aprovação |
 | Listar ou focar janelas | executa | executa / pede aprovação |
-| Abrir programa, abrir arquivo, criar documento | executa | executa / pede aprovação |
+| Abrir programa, arquivo ou pasta, criar documento ou pasta | executa | executa / pede aprovação |
+| Minimizar, maximizar ou fechar janela | executa | executa / pede aprovação |
+| Volume e música, abrir uma página das Configurações | executa | executa / pede aprovação |
+| Mover, renomear ou copiar arquivo | executa | executa / pede aprovação |
+| Mandar arquivo para a Lixeira | executa | pede aprovação / pede aprovação |
+| Bloquear, suspender, reiniciar ou desligar | executa; desligar e reiniciar esperam 30 s e dá para cancelar | pede aprovação / pede aprovação |
+| Ler arquivo de texto, ver a tela, usar o mouse e o teclado pela conversa | executa | não existe |
 | Ficar de guarda | executa | executa / pede aprovação |
 | Organizar pasta (dá para desfazer) | executa | pede aprovação / pede aprovação |
 | Desfazer organização | executa | pede aprovação / não pode propor |
 | Qualquer outra coisa | não existe | descartada |
 
-Não há operação para apagar, pagar, enviar mensagem ou instalar programa, nem no modo liberado. Com o Nexus pausado, tudo é recusado.
+Não há operação pronta para apagar de vez, pagar, enviar mensagem ou instalar programa. Pela tela, a conversa pode fazer o que você pedir em programas comuns, com os limites abaixo. Com o Nexus pausado, tudo é recusado.
 
 ## Limites fixos
 
 - **Pastas:** no modo liberado, Downloads, Documentos, Área de Trabalho, Imagens, Vídeos e Música, mais as que você acrescentar. Não podem ser liberadas a raiz do disco, as pastas do Windows, `AppData` e as de programas. Atalhos e links que saem da pasta são recusados.
 - **Programas:** no modo liberado, tudo o que está no menu Iniciar, aberto sem argumentos. Um arquivo avulso de interpretador de comandos continua recusado.
-- **Arquivos:** nada é sobrescrito nem apagado. Se o nome já existe no destino, o arquivo movido ganha um número, como `foto (2).jpg`; um documento novo é recusado.
+- **Arquivos:** nada é sobrescrito. Apagar é sempre mandar para a Lixeira. Se o nome já existe no destino, o arquivo movido ganha um número, como `foto (2).jpg`; um documento novo é recusado.
 - **Memória e contexto:** desligados por padrão. O contexto usa só o nome do programa liberado que está na frente, nunca o título da janela. A memória pode ser editada, exportada e apagada.
-- **Microfone:** com o chamado ligado, fica aberto e a bolinha verde aparece embaixo do avatar. O som é analisado neste computador; o que vier sem “Parceiro” é descartado sem gravar nem enviar. Desliga em pausa e com o Windows bloqueado. Com o chamado desligado, abre só enquanto você segura o botão.
+- **Microfone:** com o chamado ligado, fica aberto e a bolinha vermelha aparece embaixo do avatar. O som é analisado neste computador; o que vier sem “Parceiro” é descartado sem gravar nem enviar. Desliga em pausa e com o Windows bloqueado. Com o chamado desligado, abre só enquanto você segura o botão.
 - **Conversas:** para achar um assunto, lê as conversas do Claude Code em `~/.claude/projects` e os chats que você importar. O índice fica só na memória do aplicativo.
 - **Avisos:** acrescenta três entradas ao `settings.json` do Claude Code, com cópia em `settings.json.antes-do-nexus`. O aviso não aprova nem recusa nada. Desligar em Ajustes retira as entradas.
+
+## Ações pela conversa
+
+Valem para o que você escreve no painel e para o que fala depois de “Parceiro”. O modo liberado é a permissão.
+
+- **Ferramentas:** o Claude Code roda sem terminal e sem ferramentas próprias; só recebe as do Nexus, por um endereço local com senha sorteada a cada abertura.
+- **Tela:** a foto é tirada quando o pedido precisa dela, vai para o Claude como uma imagem de conversa e não é gravada no computador.
+- **Mouse e teclado:** o painel sai da frente enquanto ele trabalha. **Ctrl+Alt+Espaço** interrompe.
+- **Para sozinho** quando há uma janela de banco, pagamento ou senhas à vista, e não digita em terminal, Executar ou editor do registro. Essa proteção olha o título das janelas: é uma ajuda, não uma garantia.
+- **Guarda:** pela conversa ela só começa; quem termina é o celular.
 
 ## Ordens do celular
 
@@ -34,7 +50,7 @@ Desligadas até você ativar. As ferramentas ficam em um endereço só deste com
 
 ## O que o Nexus não faz
 
-Só escreve na área de transferência a sua própria frase, quando leva você a uma conversa que mora em outra janela. Não lê a área de transferência, não registra teclas, só captura a tela quando você permite pelo celular, não lê cookies nem tokens, não envia mensagens, não movimenta dinheiro, não instala programas e não age com a sessão bloqueada.
+Só escreve na área de transferência a sua própria frase, quando leva você a uma conversa que mora em outra janela. Não lê a área de transferência, não registra teclas, só captura a tela quando você pede algo que precisa dela ou permite pelo celular, não lê cookies nem tokens e não age com a sessão bloqueada. Não usa o terminal, mesmo que você peça.
 
 ## Rede
 

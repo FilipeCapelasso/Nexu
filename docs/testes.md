@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Versão 0.3.0, 28/12/2026. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
+Versão 0.4.0, 01/01/2027. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
@@ -14,24 +14,33 @@ Seu computador não participou de nenhum teste.
 
 | Bateria | Linux | Windows |
 |---|---|---|
-| Tipos (TypeScript) e unidade | 134 de 134 | 134 de 134 |
+| Tipos (TypeScript) e unidade | 173 de 173 | 173 de 173 |
 | Uso principal | 14 de 14 | 13 de 13 |
 | Falhas e recuperação | 4 de 4 | 4 de 4 |
 | Vida própria, conversas antigas, avisos, painel | 7 de 7 | 6 de 6 |
-| Ordens do celular e guarda | 7 de 7 | 8 de 8 |
-| Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
+| Ordens do celular, ações pela conversa e guarda | 8 de 8 | 9 de 9 |
+| Menu Iniciar, abas do Claude, ações pela conversa, avisos pelo PowerShell | não se aplica | 4 de 4 |
 | Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
-| Voz: baixar, ouvir o chamado, pesquisar, pausar | 1 de 1 | não rodou |
-| Vulnerabilidades conhecidas (`npm audit`) | 0 | |
+| Voz: baixar, ouvir o chamado, pesquisar, pausar | não repetida na 0.4 (passou na 0.3) | não rodou |
+| Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
 
 Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
+
+## O que você pediu na 0.4
+
+| Pedido | Situação | Prova |
+|---|---|---|
+| Clique instantâneo no avatar | passou no Windows | Até a aba do Claude: 0,36 s na primeira vez e 0,04 s nas seguintes, no Edge com abas de teste. Antes eram 3,4 s. **Falta com o site do Claude de verdade** |
+| Conversa mais rápida | passou | Resposta do simulador em 0,2 s no Windows (antes 0,6 s). Com o Claude de verdade, some o tempo da resposta dele |
+| Qualquer pedido na conversa vira ação | parcial | No Windows, as ferramentas de janelas, arquivos e Bloco de Notas funcionaram pela conversa, com o Claude simulado. O Claude Code oficial, no Linux, viu e chamou ferramentas do mesmo tipo em um servidor de teste. **Falta com o seu login.** Desligar, reiniciar e suspender não foram executados |
+| Rosto novo com cinco expressões | passou | Conferido em imagem, no 3D e no 2D. Sem placa de vídeo, desenhar um quadro custa cerca de 20 % menos que na 0.3 |
 
 ## O que você pediu na 0.3
 
 | Pedido | Situação | Prova |
 |---|---|---|
 | Travar mouse e teclado | passou no Windows | Entrada simulada no sistema: o cursor não saiu do lugar e nenhuma tecla passou. Guarda de 80 s com 18 tentativas de cada tipo, todas contadas. **Falta com um mouse e um teclado físicos** |
-| Correr até o mouse e segurar | passou | O avatar chega ao cursor e fecha as mãos; conferido em imagem no Linux |
+| Correr até o mouse e segurar | passou | O avatar chega ao cursor e prende; conferido no Linux |
 | Aviso para quem digita | passou no Windows | “Não pode mexer no teclado até a segunda ordem.”, sem nenhuma dica de como liberar |
 | Só o celular libera | passou no Windows | Pausar, abrir o painel e entrar com a senha do Windows não encerram a guarda |
 | Mexer no computador a distância | passou no Windows | Com a guarda ligada, abriu, digitou e salvou um texto com acentos no Bloco de Notas. Uma tecla física no meio não entrou no texto |
@@ -61,7 +70,7 @@ Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de c
 
 ## Consumo
 
-Medido no Windows, sem placa de vídeo e com 2 núcleos:
+Medido na 0.3, no Windows, sem placa de vídeo e com 2 núcleos:
 
 | Situação | Programa principal | Desenho do avatar |
 |---|---|---|
@@ -71,7 +80,7 @@ Medido no Windows, sem placa de vídeo e com 2 núcleos:
 
 Com placa de vídeo o desenho sai do processador, mas isso não foi medido. Sem ela, o avatar reduz sozinho a nitidez e os quadros.
 
-Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,6 s e busca da aba do Claude em 3,4 s. Com o Claude de verdade, some o tempo da resposta dele.
+Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conversa em 0,2 s e volta à aba do Claude em 0,04 a 0,36 s. Com o Claude de verdade, some o tempo da resposta dele.
 
 ## Defeitos encontrados no Windows e corrigidos
 
@@ -83,6 +92,7 @@ Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,
 
 ## Ainda sem prova
 
+- Ações pela conversa com o Claude de verdade controlando o Windows.
 - Ordens com o seu celular, do começo ao fim.
 - Guarda com mouse e teclado físicos, e em tela de toque.
 - Leitura em voz alta com as vozes do Windows.
@@ -91,9 +101,10 @@ Tempos de resposta na mesma máquina, com o Claude Code simulado: conversa em 0,
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Confira em Ajustes se a versão é a 0.3.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
+1. Confira em Ajustes se a versão é a 0.4.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
 2. Diga "Parceiro, pesquise motos usadas".
 3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
 4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.
-5. Fique 15 segundos sem mexer no computador.
-6. Bloqueie com Win+L e diga "Parceiro". Ele não deve responder.
+5. Escreva na conversa: “abre o Bloco de Notas e escreve um recado”. Depois, “abaixa o volume”.
+6. Fique 20 segundos sem mexer no computador: ele faz cara de tédio e sai para passear.
+7. Bloqueie com Win+L e diga "Parceiro". Ele não deve responder.

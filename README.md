@@ -1,6 +1,6 @@
-# Claude Nexus 0.2.1
+# Claude Nexus 0.4.0
 
-Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
+Assistente de mesa para Windows 10 e 11: um rosto de titânio em 3D, com energia vermelha, que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
 
 É um projeto pessoal e independente. Não é um produto da Anthropic.
 
@@ -8,13 +8,13 @@ Assistente de mesa para Windows 10 e 11: um espírito de porcelana em 3D que viv
 
 ## Instalar
 
-1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.2.1.exe.sha256`:
+1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.4.0.exe.sha256`:
 
    ```powershell
-   Get-FileHash .\ClaudeNexus-Setup-0.2.1.exe -Algorithm SHA256
+   Get-FileHash .\ClaudeNexus-Setup-0.4.0.exe -Algorithm SHA256
    ```
 
-2. Abra o `ClaudeNexus-Setup-0.2.1.exe`. Ele instala só para o seu usuário e não pede administrador.
+2. Abra o `ClaudeNexus-Setup-0.4.0.exe`. Ele instala só para o seu usuário e não pede administrador.
    O instalador **não tem assinatura digital**, porque isso exige um certificado pago. O Windows deve mostrar "O Windows protegeu o computador". Se o SHA-256 conferiu, use *Mais informações* e *Executar assim mesmo*.
 3. Para conversar com o Claude, instale o Claude Code oficial, se ainda não tiver:
 
@@ -36,7 +36,8 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 | Mover ou redimensionar | Arraste o rosto; use a roda do mouse sobre ele |
 | Chamar | Diga “Parceiro” e o pedido: “Parceiro, abre a calculadora”. Depois da resposta, continue falando por alguns segundos sem repetir o chamado |
 | Conversar | Escreva ou fale. Se o assunto já apareceu em outra conversa, ele continua por lá |
-| Pedir uma ação | “abre o Chrome”, “pesquisa motos clássicas”, “organize meus Downloads por tipo” |
+| Pedir uma ação | Escreva ou fale: “abre o Chrome”, “minimiza tudo do Word”, “abaixa o volume”, “renomeia a planilha de clientes”, “preenche esse formulário”. O que não tem comando pronto ele faz olhando a tela e usando o mouse |
+| Interromper | **Ctrl+Alt+Espaço**, enquanto ele usa o mouse e o teclado |
 | Voltar ao Claude | “abre o Claude” ou “abre o Claude Code”: volta para a aba já aberta e só cria outra se não achar |
 | Falar | Segure *Segure para falar*. Na primeira vez, baixe o módulo de voz em Ajustes (208 MB) |
 | Mandar ordens do celular | Aba Celular, *Ativar ordens do celular*. Leia [docs/celular.md](docs/celular.md) |
@@ -66,7 +67,7 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 - Ler os chats do `claude.ai` sozinho. Para procurar neles, importe a exportação oficial em Ajustes. Sem ela, o Nexus abre o Claude Desktop com um pedido pronto para procurar.
 - Avisos de chats do `claude.ai` e de sessões na nuvem. Esses serviços não enviam eventos a outros programas; use as notificações do app Claude.
 
-**Não existe nesta versão:** captura de tela, controle do mouse e teclado, documentos do Office e assinatura digital.
+**Não existe nesta versão:** uso do terminal, exclusão definitiva de arquivos, ações em janelas de banco, pagamento ou senhas, e assinatura digital. Janelas abertas como administrador e a tela de senha do Windows também ficam fora do alcance.
 
 ## Atualizações
 
