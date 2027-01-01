@@ -4,9 +4,9 @@ import type { Activity, Life } from '../shared/contract';
 
 interface Deps { window: () => BrowserWindow | null; size: () => { width: number; height: number }; home: () => { x: number; y: number }; idle: () => number; allowed: () => boolean; /** Ouvindo, falando ou trabalhando: fica onde está, prestando atenção. */ occupied: () => boolean; canFly: () => boolean; send: (l: Life) => void }
 type Pt = { x: number; y: number };
-/** Onde ficam as mãos fechadas, em alturas de janela: a partir do centro na horizontal e do topo na vertical. */
-export const HAND = { x: 0.158, y: 0.545 };
-const SHOW: Activity[] = ['screen', 'tabs', 'search', 'files', 'dance', 'wave'];
+/** Centro do laço de luz da pose “hold”, em alturas de janela: a partir do centro na horizontal e do topo na vertical. */
+export const LASSO = { x: 0.196, y: 0.561 };
+const SHOW: Activity[] = ['screen', 'tabs', 'search', 'files', 'dance', 'wave', 'bored'];
 const QUERIES = ['ideias para o fim de semana', 'como as abelhas dançam', 'receita de pão de queijo', 'mapa das estrelas de hoje', 'motos clássicas', 'música para relaxar', 'por que o céu é azul'];
 export class LifeEngine {
   private life: Life = { act: 'none', vx: 0, vy: 0, side: -1, text: '' }; private timer: NodeJS.Timeout; private fly: { a: Pt; b: Pt; c: Pt; t0: number; ms: number; then: () => void } | null = null; private flyTimer: NodeJS.Timeout | null = null; private until = 0; private away = false; private bag: Activity[] = []; private started = 0;
@@ -23,11 +23,11 @@ export class LifeEngine {
   private guarding = false; private holdUntil = 0; private rounds = 0;
   /** De guarda, a vida própria para: ele fica no posto, faz ronda e corre quando alguém mexe. */
   guard(on: boolean) { this.halt(); this.home = false; this.guarding = on; this.holdUntil = 0; this.away = true; if (on) { this.rounds = Date.now() + 9000; this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() }); } else this.goHome(); }
-  /** Corre até o cursor e fecha as mãos nele. Os números são o ponto entre as duas mãos na pose “hold”. */
+  /** Corre até o cursor e fecha o laço nele. */
   grab() {
     const w = this.d.window(); if (!w || !this.guarding) return; const first = this.holdUntil < Date.now(); this.holdUntil = Date.now() + 3500; if (!first && (this.fly || this.life.act === 'hold')) return;
     const p = screen.getCursorScreenPoint(), s = this.d.size(), a = screen.getDisplayNearestPoint(p).workArea, side = p.x > a.x + a.width / 2 ? 1 : -1;
-    this.goTo({ x: p.x - s.width / 2 - side * HAND.x * s.height, y: p.y - HAND.y * s.height }, () => { this.holdUntil = Date.now() + 3500; this.set({ act: 'hold', vx: 0, vy: 0, side }); }, 1, 480);
+    this.goTo({ x: p.x - s.width / 2 - side * LASSO.x * s.height, y: p.y - LASSO.y * s.height }, () => { this.holdUntil = Date.now() + 3500; this.set({ act: 'hold', vx: 0, vy: 0, side }); }, 1, 480);
   }
   private halt() { if (this.flyTimer) clearInterval(this.flyTimer); this.flyTimer = null; this.fly = null; }
   private near(px: number) { const w = this.d.window(); if (!w) return false; const b = w.getBounds(), p = screen.getCursorScreenPoint(); return Math.hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) < px; }
@@ -48,7 +48,8 @@ export class LifeEngine {
       return;
     }
     if (idle < 12 || this.fly || now < this.until) return;
-    this.started ||= now;
+    // Primeiro bate o tédio; aí ele sai para passear.
+    if (!this.started) { this.started = now; if (!this.away && this.life.act === 'none') { this.set({ act: 'bored', side: this.side() }); this.until = now + 6000; return; } }
     // Depois de uns minutos sozinho ele cochila, e de vez em quando acorda para dar uma volta.
     if (now - this.started > 5 * 60_000 && this.life.act !== 'sleep' && Math.random() < 0.7) { this.set({ act: 'sleep', vx: 0, vy: 0 }); this.until = now + 60_000 + Math.random() * 90_000; return; }
     if (this.life.act === 'fly' || this.life.act === 'none' || this.life.act === 'sleep' || !this.d.canFly()) { if (this.life.act === 'none' && this.d.canFly() || this.life.act === 'sleep' && this.d.canFly()) { this.goTo(this.spot(), () => this.perform()); return; } this.perform(); return; }

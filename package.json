@@ -1,7 +1,7 @@
 {
   "name": "claude-nexus",
   "productName": "Claude Nexus",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Assistente desktop pessoal com avatar 3D, integrado ao Claude Code oficial",
   "private": true,
   "license": "UNLICENSED",

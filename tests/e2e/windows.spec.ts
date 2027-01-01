@@ -20,6 +20,17 @@ test.describe('Windows', () => {
     await expect.poll(async () => (await state(r.panel)).apps.length, { timeout: 30_000 }).toBeGreaterThan(5); const apps = (await state(r.panel)).apps; console.log(apps.length, 'programas, por exemplo:', apps.slice(0, 8).map((a: any) => a.name).join(', '));
     const pad = apps.find((a: any) => /^(notepad|bloco de notas|paint|calculator|calculadora|file explorer)$/i.test(a.name)) ?? apps[0]; const t = await req(r.panel, 'task.run', { op: 'app.open', appId: pad.id }); await expect.poll(async () => (await state(r.panel)).tasks.find((x: any) => x.id === t.value).status).toBe('done');
   });
+  test('conversa: usa o mouse e o teclado, mexe no som e fecha o programa', async () => {
+    test.setTimeout(150_000); const chat = async (tool: string, input: object) => { await expect.poll(async () => (await state(r.panel)).chatBusy).toBe(false); await req(r.panel, 'chat.send', { text: `FERRAMENTA=${tool} ${JSON.stringify(input)}`, mode: 'auto' }); await expect.poll(async () => (await req(r.panel, 'history.list')).value.chat.at(-1).role, { timeout: 60_000 }).not.toBe('user'); return (await req(r.panel, 'history.list')).value.chat.at(-1).text as string; };
+    const f = path.join(r.data, 'bilhete.txt'); fs.writeFileSync(f, ''); const p = spawn('notepad.exe', [f], { stdio: 'ignore' });
+    try {
+      await expect.poll(() => chat('janelas_listar', {}), { timeout: 60_000 }).toContain('bilhete'); expect(await chat('som', { acao: 'mudo' })).toContain('feito'); expect(await chat('janela_tamanho', { nome: 'bilhete', como: 'maximizar' })).toContain('bilhete');
+      // Cada turno devolve o mouse no fim; por isso o passo a passo vai direto pelas ferramentas da conversa, como dentro de um turno só.
+      const cfg = JSON.parse(fs.readFileSync(path.join(r.data, 'ferramentas.json'), 'utf8')).mcpServers.nexus; const use = async (name: string, a: object) => { const m = await (await fetch(cfg.url, { method: 'POST', headers: { ...cfg.headers, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: a } }) })).json() as any; return m.result.content.map((c: any) => c.text ?? '').join(''); };
+      expect(await use('controle_assumir', { motivo: 'Escrever o bilhete', minutos: 1 })).toContain('Você pode usar'); await use('janela_focar', { titulo: 'bilhete' }); await use('controle_usar', { acao: 'digitar', texto: 'Comprar pão' }); await use('controle_usar', { acao: 'tecla', tecla: 'ctrl+s' }); await expect.poll(() => fs.readFileSync(f, 'utf8').replace(/^\ufeff/, '')).toBe('Comprar pão'); expect(await use('controle_soltar', {})).toContain('devolvidos');
+      expect(await chat('janela_fechar', { nome: 'bilhete' })).toContain('Pedi para fechar'); await expect.poll(() => chat('janelas_listar', {}), { timeout: 30_000 }).not.toContain('bilhete');
+    } finally { spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F']); }
+  });
   test('sem aba do Claude abre uma nova; com aba aberta volta para ela', async () => {
     test.setTimeout(120_000); expect((await open('chat')).result).toMatch(/abri uma nova/); expect(await urls()).toEqual(['https://claude.ai/new']);
     const edge = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => fs.existsSync(f))!; const prof = path.join(r.data, 'navegador');
@@ -27,7 +38,8 @@ test.describe('Windows', () => {
     try {
       const titles = async () => ((await req(r.panel, 'task.run', { op: 'window.list' })), await r.panel.waitForTimeout(700), String((await state(r.panel)).tasks[0].result)); await expect.poll(titles, { timeout: 30_000 }).toMatch(/Notícias do dia (and|e) (mais )?3/);
       const a = await open('chat'); console.log('chat:', a.result); expect(a.result).toMatch(/já estava aberta/); await expect.poll(titles).toMatch(/Motos clássicas - Claude/);
-      const b = await open('code'); expect(b.result).toMatch(/já estava aberta/); await expect.poll(titles).toMatch(/Loja nova \| Claude Code/); expect(await urls()).toHaveLength(1);
+      // Com outra aba à vista, o clique precisa achar e trocar de aba: é o caminho mais longo.
+      const b = await open('code'); const c = await open('chat'); for (const [n, x] of [['primeira', a], ['code', b], ['chat de novo', c]] as const) console.log(`${n}: ${x.finishedAt - x.createdAt} ms`); expect(c.result).toMatch(/já estava aberta/); expect(c.finishedAt - c.createdAt).toBeLessThan(1000); await open('code'); expect(b.result).toMatch(/já estava aberta/); await expect.poll(titles).toMatch(/Loja nova \| Claude Code/); expect(await urls()).toHaveLength(1);
     } finally { spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F']); }
   });
   test('aviso do Claude Code passa pelo PowerShell com acentos e chega ao Nexus', async () => {

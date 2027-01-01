@@ -1,8 +1,9 @@
 /** Acesso às janelas do Windows (user32/dwmapi). Fora do Windows devolve listas vazias. */
 import path from 'node:path';
 import type { WindowInfo } from '../core/ops';
+import { fold } from '../core/text';
 
-interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[]; focus(h: unknown): void; handle(n: number): unknown; foreground(): WindowInfo | null; front(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
+interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[]; focus(h: unknown): void; close(h: unknown): boolean; show(h: unknown, cmd: number): void; lock(): boolean; sleep(): boolean; handle(n: number): unknown; foreground(): WindowInfo | null; front(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
 let api: Api | null | undefined;
 
 function load(): Api | null {
@@ -15,6 +16,7 @@ function load(): Api | null {
   const IsIconic = user.func('bool __stdcall IsIconic(void *hwnd)');
   const ShowWindow = user.func('bool __stdcall ShowWindow(void *hwnd, int cmd)');
   const SetForegroundWindow = user.func('bool __stdcall SetForegroundWindow(void *hwnd)');
+  const PostMessageW = user.func('bool __stdcall PostMessageW(void *hwnd, uint32_t msg, uintptr_t w, intptr_t l)');
   const GetForegroundWindow = user.func('void * __stdcall GetForegroundWindow()');
   const GetWindowTextW = user.func('int __stdcall GetWindowTextW(void *hwnd, _Out_ uint16_t *buf, int max)');
   const GetPid = user.func('uint32_t __stdcall GetWindowThreadProcessId(void *hwnd, _Out_ uint32_t *pid)');
@@ -48,6 +50,10 @@ function load(): Api | null {
     },
     // O Windows só deixa trazer uma janela à frente quem recebeu a última entrada. A tecla 0xE8 não tem função e serve só para isso.
     focus(h) { if (IsIconic(h)) ShowWindow(h, 9); keybd(0xe8, 0, 0, 0); keybd(0xe8, 0, 2, 0); SetForegroundWindow(h); },
+    close: (h) => PostMessageW(h, 0x10 /* WM_CLOSE */, 0, 0),
+    show(h, cmd) { ShowWindow(h, cmd); },
+    lock: () => user.func('bool __stdcall LockWorkStation()')(),
+    sleep: () => koffi.load('powrprof.dll').func('bool __stdcall SetSuspendState(bool hibernate, bool force, bool noWake)')(false, false, false),
     handle: (n) => koffi.as(BigInt(n), 'void *'),
     frontPid() { const h = GetForegroundWindow(); return h ? pidOf(h) : 0; },
     /** Tela cheia, jogo ou apresentação. */
@@ -74,10 +80,32 @@ export function listWindows(): WindowInfo[] {
 }
 export function focusWindow(part: string): string | null {
   const a = get(); if (!a) throw missing('Trocar de janela');
-  const w = a.list().find((x) => x.title.toLowerCase().includes(part.toLowerCase()));
+  const w = matchWindows(a.list(), part)[0];
   if (!w) return null;
   a.focus(w.hwnd); return w.title;
 }
+/** O Edge esconde um espaço invisível no próprio nome. */
+const plain = (s: string) => fold(s).replace(/[\u200b-\u200f\u2060]/g, '').trim();
+/** Pelo nome do programa vêm todas as janelas dele; por um trecho do título, só a primeira. */
+export function matchWindows<T extends WindowInfo>(all: T[], part: string): T[] {
+  const p = plain(part), exe = p.replace(/\s+/g, ''), wins = all.filter((w) => !/^claude nexus/i.test(w.app)); if (p.length < 2) return [];
+  const app = wins.filter((w) => plain(w.app).replace(/\.exe$/, '') === exe || plain(w.title) === p || [...'-–—'].some((d) => plain(w.title).endsWith(`${d} ${p}`))); if (app.length) return app;
+  return wins.filter((w) => plain(w.title).includes(p)).slice(0, 1);
+}
+export function closeWindows(part: string): string[] {
+  const a = get(); if (!a) throw missing('Fechar janelas'); const hit = matchWindows(a.list(), part), done = hit.filter((w) => a.close(w.hwnd)).map((w) => w.title);
+  if (hit.length && !done.length) throw new Error('O Windows não deixou fechar. O programa pode estar aberto como administrador.'); return done;
+}
+export function showWindow(part: string, state: 'minimize' | 'maximize' | 'restore'): string | null {
+  const a = get(); if (!a) throw missing('Mudar janelas'); const hit = matchWindows(a.list(), part); if (!hit.length) return null;
+  for (const w of state === 'minimize' ? hit : hit.slice(0, 1)) { a.show(w.hwnd, state === 'minimize' ? 6 : state === 'maximize' ? 3 : 9); if (state !== 'minimize') a.focus(w.hwnd); } return hit[0]!.title;
+}
+export function lockOrSleep(what: 'lock' | 'sleep') { const a = get(); if (!a) throw missing(what === 'lock' ? 'Bloquear' : 'Suspender'); if (!(what === 'lock' ? a.lock() : a.sleep())) throw new Error(`O Windows não deixou ${what === 'lock' ? 'bloquear' : 'suspender'} o computador.`); }
+const BROWSER = /^(chrome|msedge|brave|opera|vivaldi|firefox)\.exe$/i, TAIL = '( (e|and) (mais )?\\d+ [^-–—]+( [-–—] [^-–—]+)?)?( [-–—] (google chrome|microsoft edge|brave|opera|vivaldi|mozilla firefox))?$';
+const CHAT = new RegExp('(^|[-–—|·] ?)claude' + TAIL), CODE = new RegExp('(^|[-–—|·] ?)claude code' + TAIL);
+/** A janela do navegador leva o título da aba que está à vista: se já é a do Claude, não é preciso procurar. */
+export const showsClaude = (w: WindowInfo, target: 'tab' | 'chat' | 'code') => { if (!BROWSER.test(w.app)) return false; const t = plain(w.title); return (target !== 'code' && CHAT.test(t)) || (target !== 'chat' && CODE.test(t)); };
+export function focusClaudeWindow(target: 'tab' | 'chat' | 'code'): boolean { const a = get(); if (!a) return false; const w = a.list().find((x) => showsClaude(x, target)); if (!w) return false; a.focus(w.hwnd); return true; }
 export function focusHandle(n: number) { const a = get(); if (a) a.focus(a.handle(n)); }
 export const userBusy = (): boolean => { try { return get()?.busy() ?? false; } catch { return false; } };
 /** Janela de quem abriu o processo: sobe pelos processos pais até achar uma (terminal, editor ou Claude Desktop). */

@@ -5,7 +5,7 @@ export const AVATAR_STATES = ['starting','idle','listening','thinking','working'
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
 /** O que o avatar está fazendo com as mãos: por conta própria ou executando um pedido. */
-export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'wave', 'dance', 'guard', 'hold'] as const;
+export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'bored', 'wave', 'dance', 'guard', 'hold'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado em que as telas de luz aparecem */ side: number; text: string }
 
@@ -13,6 +13,10 @@ const absPath = z.string().min(1).max(1024).refine((s) => !s.includes('\0'), 'ca
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const ORGANIZE_MODES = ['type', 'month'] as const;
+export const WINDOW_STATES = ['minimize', 'maximize', 'restore'] as const;
+export const MEDIA_KEYS = ['up', 'down', 'mute', 'play', 'next', 'previous'] as const;
+export const POWER_ACTIONS = ['lock', 'sleep', 'shutdown', 'restart', 'cancel'] as const;
+export const SETTINGS_PAGES = ['inicio', 'wifi', 'bluetooth', 'som', 'tela', 'energia', 'aplicativos', 'papel_de_parede', 'atualizacao', 'impressoras', 'idioma', 'data_hora', 'privacidade', 'armazenamento', 'mouse', 'notificacoes'] as const;
 export const DOC_EXTENSIONS = ['md', 'txt', 'html', 'csv'] as const;
 
 /** Operações que existem. Não há shell, script nem comando livre. */
@@ -34,6 +38,18 @@ export const OperationSchema = z.discriminatedUnion('op', [
   /** Trava o mouse e o teclado até segunda ordem. */
   z.strictObject({ op: z.literal('guard.start') }),
   z.strictObject({ op: z.literal('web.open'), url: z.url({ protocol: /^https$/ }).max(2000) }),
+  /** Pede para fechar, como o X da janela: o programa ainda pode perguntar se quer salvar. */
+  z.strictObject({ op: z.literal('window.close'), title: z.string().min(2).max(120) }),
+  z.strictObject({ op: z.literal('window.state'), title: z.string().min(2).max(120), state: z.enum(WINDOW_STATES) }),
+  z.strictObject({ op: z.literal('media'), key: z.enum(MEDIA_KEYS), times: z.number().int().min(1).max(50) }),
+  z.strictObject({ op: z.literal('power'), action: z.enum(POWER_ACTIONS) }),
+  z.strictObject({ op: z.literal('settings.open'), page: z.enum(SETTINGS_PAGES) }),
+  z.strictObject({ op: z.literal('folder.open'), path: absPath }),
+  z.strictObject({ op: z.literal('folder.create'), folder: absPath, name: z.string().min(1).max(80) }),
+  /** Move, renomeia ou copia um item. Nunca sobrescreve. */
+  z.strictObject({ op: z.literal('file.move'), from: absPath, folder: absPath, name: z.string().min(1).max(200), copy: z.boolean() }),
+  /** Vai para a Lixeira do Windows, de onde dá para restaurar. */
+  z.strictObject({ op: z.literal('file.trash'), path: absPath }),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
 export type OpName = Operation['op'];
@@ -110,7 +126,7 @@ export const REQUESTS = {
   'task.run': OperationSchema,
   'task.cancel': id,
   'approval.answer': z.strictObject({ taskId: id, approve: z.boolean() }),
-  'chat.send': z.strictObject({ text: z.string().trim().min(1).max(20_000), mode: z.enum(['auto', 'talk', 'task']) }),
+  'chat.send': z.strictObject({ text: z.string().trim().min(1).max(20_000), mode: z.enum(['auto', 'talk']) }),
   'chat.stop': z.undefined(),
   'chat.reset': z.undefined(),
   'history.list': z.undefined(),

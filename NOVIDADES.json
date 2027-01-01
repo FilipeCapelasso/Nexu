@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.4.0",
+    "itens": [
+      "Cara nova: só o rosto, em 3D, de titânio polido com energia vermelha, e com expressões de raiva, tédio, animado, trabalhando e neutro",
+      "Clicar no avatar leva direto ao Claude, sem esperar a animação nem a busca pela aba",
+      "A conversa responde mais rápido: o Claude Code fica pronto antes de você mandar a primeira mensagem",
+      "Peça qualquer coisa do computador na conversa ou por voz e ele faz: abrir, fechar e mudar janelas, som, música, arquivos, pastas, Configurações, bloquear, reiniciar e desligar",
+      "O que não tem comando pronto ele faz olhando a tela e usando o mouse e o teclado. Ctrl+Alt+Espaço interrompe na hora",
+      "Painel e avisos com as cores do rosto novo"
+    ]
+  },
+  {
     "versao": "0.3.0",
     "itens": [
       "Ordens pelo celular: escreva no app Claude, de qualquer lugar, e o Nexus confirma e faz no computador",

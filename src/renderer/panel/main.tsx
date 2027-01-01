@@ -100,7 +100,7 @@ function Chat({ messages, live, reset }: { messages: ChatMessage[]; live: string
         {!s.setupDone && <Setup />}
         {!c.installed && c.version === null && c.detail !== 'Verificando…' && <div className="empty"><h2>Falta o Claude Code</h2><p>É ele que liga o Nexus à sua conta, com o seu próprio login. Sem ele, a conversa não funciona, mas as ferramentas locais sim.</p><div className="row"><button className="primary" onClick={() => act(() => call('link.open', 'claude-code'))}>Ver como instalar</button><button onClick={() => act(() => call('claude.refresh'))}>Verificar de novo</button></div></div>}
         {c.installed && c.loggedIn === false && <div className="empty"><h2>Entre na sua conta</h2><p>O login acontece no próprio Claude Code. O Nexus não vê a sua senha.</p><button className="primary" onClick={() => act(() => call('claude.login'))}>Entrar no Claude</button></div>}
-        {c.installed && c.loggedIn && !messages.length && !s.chatBusy && <div className="empty"><h2>Pergunte ou peça</h2><p>Se já falamos do assunto, eu acho a conversa e continuo de lá. Para agir no computador, comece pelo pedido: “abra a calculadora”, “pesquise motos clássicas”, “organize meus Downloads por tipo”.</p></div>}
+        {c.installed && c.loggedIn && !messages.length && !s.chatBusy && <div className="empty"><h2>Pergunte ou peça</h2><p>O que você pedir para fazer no computador, eu faço: “abre o Chrome e entra no meu e-mail”, “fecha o Spotify”, “aumenta o volume”, “renomeia a última foto dos Downloads”. Se já falamos do assunto, continuo de onde paramos.</p></div>}
         {messages.map((m) => <div key={m.id} className={`msg ${m.role}`}><p>{m.text}</p>{m.taskIds?.map((id) => { const t = s.tasks.find((x) => x.id === id); return t ? <Task key={id} t={t} /> : null; })}</div>)}
         {live && <div className="msg claude"><p>{live}</p></div>}
         {s.chatBusy && !live && <p className="wait">O Claude está pensando.</p>}
@@ -111,7 +111,7 @@ function Chat({ messages, live, reset }: { messages: ChatMessage[]; live: string
         <textarea aria-label="Mensagem" value={text} rows={3} maxLength={20000} placeholder="Pergunte, peça ou puxe um assunto" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="row">
           <button type="button" className={`mic ${mic}`} disabled={mic === 'busy'} onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); down(); } }} onPointerUp={up} onPointerCancel={up} onBlur={up} onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(); } }} onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') up(); }}>{mic === 'on' ? 'Solte para terminar' : mic === 'busy' ? 'Transcrevendo' : 'Segure para falar'}</button>
-          {s.chatBusy ? <button type="button" onClick={() => act(() => call('chat.stop'))}>Interromper</button> : <button className="primary" disabled={!text.trim() || !c.installed || s.paused}>Enviar</button>}
+          {s.chatBusy ? <button type="button" onClick={() => act(() => call('chat.stop'))}>Interromper</button> : <button className="primary" disabled={!text.trim() || s.paused}>Enviar</button>}
         </div>
       </form>
     </div>
@@ -132,7 +132,7 @@ function Tools() {
   const save = (p: string, mode: 'type' | 'month') => act(() => call('routine.save', { name: `${base(p)} por ${mode === 'type' ? 'tipo' : 'mês'}`, operation: { op: 'folder.organize', path: p, mode } }));
   return (
     <>
-      <section><Toggle k="freeMode" label="Liberar todos os programas e ações" hint="Abre qualquer programa do menu Iniciar e mexe nas suas pastas pessoais sem pedir aprovação. Organizar pastas continua podendo ser desfeito." /></section>
+      <section><Toggle k="freeMode" label="Liberar todos os programas e ações" hint="O que você pedir na conversa acontece na hora, sem aprovação: programas, janelas, pastas pessoais e, quando preciso, a tela, o mouse e o teclado. A imagem da tela vai para o Claude. Ctrl+Alt+Espaço interrompe." /></section>
       <section><h2>Programas liberados</h2>{s.apps.length > 8 && <input aria-label="Procurar programa" placeholder={`Procurar entre ${s.apps.length} programas`} value={find} onChange={(e) => setFind(e.target.value)} />}
         {hits.slice(0, find.trim() ? 30 : 8).map((a) => <div className="item line" key={a.id}><strong title={a.path}>{a.name}</strong><div className="row"><button onClick={() => run({ op: 'app.open', appId: a.id })}>Abrir</button>{!a.path.startsWith('shell:') && <button className="link" onClick={() => act(() => call('app.remove', a.id))}>Remover</button>}</div></div>)}
         {!s.apps.length && <p>Nenhum ainda.</p>}{s.apps.length > 0 && !hits.length && <p>Nenhum programa com esse nome.</p>}<button onClick={() => act(() => call('app.add'))}>{free ? 'Acrescentar um programa fora do menu Iniciar' : 'Liberar um programa'}</button></section>

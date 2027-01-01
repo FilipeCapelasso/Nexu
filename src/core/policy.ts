@@ -7,6 +7,9 @@ const RISK: Record<OpName, Risk> = {
   'apps.list': 'low', 'window.list': 'low', 'claude.open': 'low',
   'window.focus': 'low', 'app.open': 'medium', 'file.open': 'medium', 'document.create': 'medium',
   'folder.organize': 'high', 'folder.undo': 'high',
+  'window.state': 'low', media: 'low', 'settings.open': 'low', 'folder.open': 'low',
+  'window.close': 'medium', 'folder.create': 'medium', 'file.move': 'medium',
+  'file.trash': 'high', power: 'high',
 };
 export const riskOf = (op: OpName): Risk => RISK[op];
 

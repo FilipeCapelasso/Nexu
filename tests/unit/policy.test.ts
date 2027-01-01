@@ -7,13 +7,14 @@ import { redact } from '../../src/core/redact';
 const all: Operation[] = [
   { op: 'apps.list' }, { op: 'app.open', appId: 'a' }, { op: 'window.list' }, { op: 'window.focus', title: 'xx' }, { op: 'file.open', path: '/a' },
   { op: 'folder.organize', path: '/a', mode: 'type' }, { op: 'folder.undo', journalId: 'j' }, { op: 'document.create', folder: '/a', name: 'n', ext: 'md', content: '' }, { op: 'claude.open', target: 'tab' },
+  { op: 'window.close', title: 'xx' }, { op: 'window.state', title: 'xx', state: 'minimize' }, { op: 'media', key: 'up', times: 1 }, { op: 'power', action: 'shutdown' }, { op: 'settings.open', page: 'som' }, { op: 'file.move', from: '/a', folder: '/b', name: 'c', copy: false }, { op: 'file.trash', path: '/a' },
 ];
 describe('política de permissões', () => {
   it('nada pedido pelo Claude executa sem aprovação, salvo listar programas liberados', () => {
     for (const op of all) expect(decide(op, 'claude', { paused: false }).kind, op.op).toBe(op.op === 'apps.list' ? 'allow' : 'ask');
   });
   it('mudança em lote pede aprovação até quando a pessoa inicia', () => {
-    for (const op of all.filter((o) => o.op.startsWith('folder.'))) expect(decide(op, 'user', { paused: false }).kind).toBe('ask');
+    for (const op of all.filter((o) => o.op.startsWith('folder.') || o.op === 'power' || o.op === 'file.trash')) expect(decide(op, 'user', { paused: false }).kind).toBe('ask');
   });
   it('pausado nega tudo', () => { for (const op of all) for (const o of ['user', 'claude'] as const) expect(decide(op, o, { paused: true }).kind).toBe('deny'); });
   it('operações fora do contrato ou com campos extras são recusadas', () => {

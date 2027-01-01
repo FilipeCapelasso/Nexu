@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, systemPreferences, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, systemPreferences, Tray, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Controller } from './controller';
@@ -36,7 +36,7 @@ const roleOf = (e: IpcMainInvokeEvent | IpcMainEvent): 'avatar' | 'panel' | null
 };
 const prefs = (name: string): Electron.WebPreferences => ({ preload: path.join(dist, 'preload', name), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged });
 
-/** A janela é mais larga que o corpo: sobra espaço para o cachecol e para as telas de luz. */
+/** A janela é mais larga que o rosto: sobra espaço para a coroa e para as telas de luz. */
 const dims = (s: number) => { const height = Math.round(s * 1.5); return { width: Math.round(height * 1.3), height }; };
 let life: LifeEngine, notice: BrowserWindow | null = null, handsOff = false;
 /** Aviso da guarda: aparece no canto da tela em que o cursor está. */
@@ -44,7 +44,12 @@ function createNotice() {
   const w = (notice = new BrowserWindow({ width: 440, height: 158, title: 'Aviso do Nexus', transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: true, backgroundColor: '#00000000', webPreferences: prefs('notice.cjs') }));
   w.setIgnoreMouseEvents(true); w.setAlwaysOnTop(true, 'screen-saver'); w.on('closed', () => { if (notice === w) notice = null; }); void w.loadURL(`${ORIGIN}/notice.html`);
 }
+const STOP = 'Control+Alt+Space'; let deskWasOpen = false;
 const stage = {
+  desk(on: boolean) {
+    if (on) { deskWasOpen = panel?.isVisible() ?? false; panel?.hide(); if (!globalShortcut.register(STOP, () => ctl.stopChat())) ctl.log.warn('O atalho de interromper já é de outro programa'); }
+    else { globalShortcut.unregister(STOP); if (deskWasOpen && !ctl.orders.guard.on) panel?.showInactive(); deskWasOpen = false; }
+  },
   guard(on: boolean) {
     if (on && !notice) createNotice(); if (on) panel?.hide(); if (!on) { notice?.destroy(); notice = null; }
     if (!avatar) return; if (on) { avatar.setAlwaysOnTop(true, 'screen-saver'); if (!avatar.isVisible()) avatar.showInactive(); } else { avatar.setAlwaysOnTop(ctl.store.settings().alwaysOnTop); if (ctl.store.meta('oculto') === '1') avatar.hide(); } life.guard(on);
@@ -76,7 +81,7 @@ function createAvatar() {
   void w.loadURL(`${ORIGIN}/avatar.html`);
 }
 function createPanel() {
-  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#17302c' : '#dfe9e1', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), // A escuta do chamado roda nesta janela mesmo com ela fechada.
+  const w = (panel = new BrowserWindow({ width: 470, height: 740, minWidth: 380, minHeight: 520, title: 'Claude Nexus', show: false, icon: icon(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#15161b' : '#eceef2', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(), // A escuta do chamado roda nesta janela mesmo com ela fechada.
     webPreferences: { ...prefs('panel.cjs'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }));
   for (const ev of ['show', 'moved', 'resized', 'maximize', 'unmaximize'] as const) w.on(ev as 'show', () => setTimeout(makeRoom, 60));
   w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
@@ -91,13 +96,13 @@ function makeRoom() {
   const x = right + reach <= d.x + d.width + 20 ? right - a.width * 0.24 : left - reach >= d.x - 20 ? left - reach - a.width * 0.03 : null; if (x === null) return;
   avatar.setBounds({ ...keepVisible({ ...a, x: Math.round(x), ...dims(ctl.store.settings().avatarSize) }) }); savePos();
 }
-const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#dfe9e1', height: 36 } : { color: '#00000000', symbolColor: '#17302c', height: 36 });
+const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#00000000', symbolColor: '#eceef2', height: 36 } : { color: '#00000000', symbolColor: '#17181d', height: 36 });
 const icon = () => nativeImage.createFromPath(path.join(dist, 'renderer', 'icon.png'));
 function openPanel(section?: string) {
   if (!panel || ctl.orders.guard.on) return;
   if (!panel.isVisible() && avatar) { const a = avatar.getBounds(), d = screen.getDisplayMatching(a).workArea, b = panel.getBounds(); const left = a.x - b.width - 8; panel.setBounds({ ...b, x: Math.round(left >= d.x ? left : Math.min(a.x + a.width + 8, d.x + d.width - b.width)), y: Math.round(Math.max(d.y, Math.min(a.y + a.height - b.height, d.y + d.height - b.height))) }); }
   if (panel.isMinimized()) panel.restore();
-  panel.show(); panel.focus();
+  panel.show(); panel.focus(); void ctl.warmChat();
   if (section) push({ type: 'navigate', section });
 }
 function push(m: Pushed) { for (const w of [avatar, panel]) if (w && !w.isDestroyed()) { if (w === avatar && m.type !== 'state' && m.type !== 'viseme') continue;
@@ -107,7 +112,7 @@ function toggleAvatar() { if (!avatar) return; const hide = avatar.isVisible(); 
 function menu() {
   return Menu.buildFromTemplate([
     { label: 'Abrir painel', click: () => openPanel() },
-    { label: 'Ir para o Claude no navegador', enabled: !ctl.isPaused, click: () => { ctl.submit({ op: 'claude.open', target: 'tab' }, 'user'); } },
+    { label: 'Ir para o Claude no navegador', enabled: !ctl.isPaused, click: () => { ctl.submit({ op: 'claude.open', target: 'tab' }, 'user', true); } },
     { type: 'separator' },
     { label: 'Histórico', click: () => openPanel('historico') },
     { label: 'Ajustes', click: () => openPanel('ajustes') },
@@ -119,7 +124,9 @@ function menu() {
     { label: 'Sair', enabled: !ctl.orders.guard.on, click: () => app.quit() },
   ]);
 }
-function rebuildTray() { if (!tray) return; tray.setContextMenu(menu()); tray.setToolTip(ctl.isPaused ? 'Claude Nexus (pausado)' : 'Claude Nexus'); }
+let trayMark = '';
+/** O estado muda várias vezes por segundo durante uma tarefa; o menu só é refeito quando algo nele muda. */
+function rebuildTray() { if (!tray) return; const mark = [ctl.isPaused, ctl.orders.guard.on, ctl.voice.wake.on, avatar?.isVisible()].join(); if (mark === trayMark) return; trayMark = mark; tray.setContextMenu(menu()); tray.setToolTip(ctl.isPaused ? 'Claude Nexus (pausado)' : 'Claude Nexus'); }
 function settingsChanged() {
   const s = ctl.store.settings(); nativeTheme.themeSource = s.theme;
   if (!avatar) return;
@@ -137,7 +144,7 @@ function wireAvatar() {
   const on = (ch: string, f: (v: unknown) => void) => ipcMain.on(ch, (e, v) => { if (roleOf(e) === 'avatar') f(v); });
   on('avatar:click', () => ctl.click());
   on('avatar:menu', () => { if (avatar) menu().popup({ window: avatar }); });
-  on('avatar:hit', (v) => { if (process.platform === 'win32' && !drag && !handsOff) avatar?.setIgnoreMouseEvents(v !== true, { forward: true }); });
+  on('avatar:hit', (v) => { if (v === true) ctl.near(); if (process.platform === 'win32' && !drag && !handsOff) avatar?.setIgnoreMouseEvents(v !== true, { forward: true }); });
   on('avatar:wheel', (v) => { if (typeof v !== 'number' || !Number.isFinite(v)) return; const s = Math.round(Math.min(520, Math.max(140, ctl.store.settings().avatarSize + Math.sign(v) * -20))); ctl.store.setSettings({ avatarSize: s }); settingsChanged(); ctl.changed(); });
   let anchor = { dx: 0, dy: 0 };
   // O ponto de pega vem do próprio clique: lido aqui, com o computador ocupado, o cursor já teria andado.

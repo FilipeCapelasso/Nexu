@@ -32,6 +32,14 @@ test.describe('ordens do celular', () => {
     expect((await ask('arquivo_abrir', { caminho: win ? 'C:\\Windows\\System32\\cmd.exe' : '/bin/sh' })).bad).toBe(true); expect((await ask('controle_usar', { acao: 'clicar', x: 1, y: 1 })).text).toMatch(/controle_assumir/); expect((await ask('vigiar_esperar', { minutos: 0.05 })).bad).toBe(true);
     await ask('avatar_dizer', { texto: 'Pesquisando ideias para o projeto' }); await expect.poll(async () => (await state(r.panel)).avatarDetail).toBe('Pesquisando ideias para o projeto');
   });
+  test('a conversa do painel age com as mesmas ferramentas, e o que é do celular fica de fora', async () => {
+    const chat = async (tool: string, input: object) => { await expect.poll(async () => (await state(r.panel)).chatBusy).toBe(false); await req(r.panel, 'chat.send', { text: `FERRAMENTA=${tool} ${JSON.stringify(input)}`, mode: 'auto' }); await expect.poll(async () => (await req(r.panel, 'history.list')).value.chat.at(-1).role, { timeout: 30_000 }).not.toBe('user'); return (await req(r.panel, 'history.list')).value.chat.at(-1).text as string; };
+    await r.app.evaluate(({ dialog }, f) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, r.box); await req(r.panel, 'folder.add'); const docs = r.box; fs.writeFileSync(path.join(docs, 'nexus teste.txt'), 'olá'); expect(await chat('arquivo_ler', { caminho: path.join(docs, 'nexus teste.txt') })).toBe('olá');
+    expect(await chat('arquivo_mover', { caminho: path.join(docs, 'nexus teste.txt'), novo_nome: 'nexus renomeado.txt' })).toContain('Agora está em'); expect(fs.existsSync(path.join(docs, 'nexus renomeado.txt'))).toBe(true); fs.rmSync(path.join(docs, 'nexus renomeado.txt'));
+    expect((await state(r.panel)).tasks[0]).toMatchObject({ op: 'file.move', status: 'done', origin: 'claude' }); expect(await chat('vigiar_parar', {})).toContain('ERRO'); expect(await chat('controle_usar', { acao: 'clicar', x: 1, y: 1 })).toMatch(/controle_assumir/);
+    // Um processo só atendeu todas.
+    expect(new Set(fs.readFileSync(path.join(r.data, 'pedidos.log.conversa'), 'utf8').trim().split('\n')).size).toBe(1); expect(fs.readFileSync(path.join(r.data, 'ferramentas.json'), 'utf8')).not.toContain(auth.slice(7));
+  });
   test('guarda: trava, corre até o mouse, avisa quem digita e conta tudo', async () => {
     test.setTimeout(120_000); away(420, 380); const from = await bounds(r.app); const g = await ask('vigiar_iniciar'); expect(g.text).toContain('travados'); expect((await state(r.panel)).guard).toMatchObject({ on: true, by: 'phone' });
     expect((await ask('vigiar_esperar', { minutos: 0.05 })).text).toContain('Tudo quieto'); const before = win ? cursor() : [];

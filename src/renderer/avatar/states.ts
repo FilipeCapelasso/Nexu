@@ -1,34 +1,51 @@
 import type { Activity, AvatarState } from '../../shared/contract';
-/** Rosto: olhos e boca são desenhados por luz sobre a laca escura. Cada número é um músculo. */
+/** Expressão do rosto. Cada número move uma placa ou a luz dos olhos e da boca. */
 export interface Look {
-  glow: string; open: number; happy: number; slant: number; wide: number; smile: number; mouth: number; mouthW: number; blush: number;
-  tilt: number; pitch: number; ears: number; gaze: 'cursor' | 'user' | 'up' | 'down' | 'none' | 'prop'; bob: number; pulse: number; motes: number; hands: Hands; act: Activity;
+  /** Cor dos olhos e cor da energia que vaza entre as placas. */ eye: string; line: string;
+  /** Pálpebra (0 fechada), olho que sorri, inclinação (positivo é bravo) e tamanho. */ open: number; happy: number; slant: number; size: number;
+  /** Sobrancelhas: altura, ângulo (positivo é bravo) e diferença entre as duas. */ brow: number; frown: number; cocked: number;
+  smile: number; mouth: number; mouthW: number; teeth: number; skew: number;
+  /** Íris, anéis de foco acesos e um olho mais fechado que o outro. */ iris: number; focus: number; lazy: number;
+  tilt: number; pitch: number; /** Lâminas da coroa: -1 caídas, 1 em pé. */ crown: number; /** Força da energia e quanto as placas se abrem. */ power: number; spread: number; pulse: number; spin: number; shake: number; bob: number; sparks: number;
+  gaze: 'cursor' | 'user' | 'up' | 'down' | 'none' | 'prop' | 'bored'; act: Activity;
 }
-export type Hands = 'rest' | 'ear' | 'chin' | 'type' | 'raise' | 'cheer' | 'sad' | 'sleep' | 'wave' | 'fly' | 'swipe' | 'tap' | 'lens' | 'sort' | 'hold';
-const base: Look = { glow: '#ffd27a', open: 0.92, happy: 0, slant: 0, wide: 1, smile: 0.5, mouth: 0, mouthW: 0.5, blush: 0.25, tilt: 0, pitch: 0, ears: 0, gaze: 'cursor', bob: 1, pulse: 0.2, motes: 0.1, hands: 'rest', act: 'none' };
-const L = (p: Partial<Look>): Look => ({ ...base, ...p });
+const RED = '#ff1b16';
+/** Neutro: sério, seguro, com meio sorriso. */
+const neutral: Look = { eye: '#ffe9e2', line: RED, open: 0.84, happy: 0, slant: 0.04, size: 1, brow: 0, frown: 0.05, cocked: 0, smile: 0.7, mouth: 0, mouthW: 0.5, teeth: 0, skew: 0.5, iris: 1, focus: 0, lazy: 0, tilt: 0, pitch: 0, crown: 0.1, power: 0.75, spread: 0, pulse: 0.15, spin: 0.25, shake: 0, bob: 1, sparks: 0.1, gaze: 'cursor', act: 'none' };
+const L = (p: Partial<Look>): Look => ({ ...neutral, ...p });
+/** As cinco expressões que dão o tom de todas as outras. */
+export const MOODS = {
+  neutro: neutral,
+  raiva: L({ eye: '#ffb38c', open: 0.66, slant: 0.85, size: 1.06, brow: -0.55, frown: 1, smile: -0.75, mouth: 0.8, mouthW: 0.85, teeth: 1, skew: 0, iris: 0.72, crown: 1, power: 1.7, spread: 1, pulse: 1, spin: 2.2, shake: 1, sparks: 1, pitch: -0.1 }),
+  tedio: L({ eye: '#e6c3ba', open: 0.36, slant: -0.18, brow: -0.1, frown: -0.35, cocked: 0.55, smile: -0.3, mouthW: 0.42, skew: -1.5, iris: 0.95, lazy: 0.08, tilt: 0.17, pitch: -0.08, crown: -0.8, power: 0.3, pulse: 0, spin: 0.05, bob: 0.5, sparks: 0, gaze: 'bored' }),
+  animado: L({ eye: '#fff6ea', open: 1, happy: 0.55, slant: 0.05, size: 1.16, brow: 0.9, frown: -0.2, smile: 1, mouth: 0.85, mouthW: 0.72, teeth: 0.5, skew: 0, iris: 1.14, crown: 1, power: 1.25, spread: 0.3, pulse: 0.8, spin: 1.2, sparks: 1, gaze: 'user' }),
+  trabalhando: L({ eye: '#fff1ec', open: 0.58, slant: 0.34, brow: -0.25, frown: 0.5, cocked: 0.18, smile: 0.05, mouthW: 0.3, skew: 0.4, iris: 0.86, focus: 1, crown: 0.35, power: 1.05, pulse: 0.5, spin: 3, sparks: 0.45, gaze: 'prop' }),
+} satisfies Record<string, Look>;
+const M = (m: keyof typeof MOODS, p: Partial<Look> = {}): Look => ({ ...MOODS[m], ...p });
 export const LOOKS: Record<AvatarState, Look> = {
-  starting: L({ open: 0, hands: 'sleep', motes: 1, pulse: 1, gaze: 'none', smile: 0.2 }),
-  idle: base,
-  listening: L({ glow: '#58ecd2', open: 1, wide: 1.12, smile: 0.35, mouth: 0.12, mouthW: 0.3, tilt: 0.17, ears: 1, gaze: 'user', pulse: 1, hands: 'ear', motes: 0.3 }),
-  thinking: L({ glow: '#8fb4ff', open: 0.74, slant: 0.1, smile: 0.1, mouthW: 0.3, tilt: -0.13, pitch: 0.1, ears: 0.3, gaze: 'up', pulse: 0.6, hands: 'chin', motes: 0.9 }),
-  working: L({ glow: '#8fb4ff', open: 0.7, slant: 0.16, smile: 0.3, mouthW: 0.35, ears: 0.4, gaze: 'prop', pulse: 0.5, hands: 'type', motes: 0.5, act: 'screen' }),
-  approval: L({ glow: '#ffb03b', open: 1, wide: 1.14, smile: 0.2, mouth: 0.25, mouthW: 0.25, tilt: 0.08, ears: 0.9, gaze: 'user', pulse: 1, hands: 'raise' }),
-  done: L({ glow: '#8df0a8', open: 1, happy: 1, smile: 1, mouth: 0.5, mouthW: 0.6, blush: 0.8, ears: 0.8, gaze: 'user', hands: 'cheer', motes: 1 }),
-  error: L({ glow: '#ff8a70', open: 0.72, slant: -0.42, smile: -0.8, mouthW: 0.4, blush: 0, tilt: -0.1, pitch: -0.14, ears: -0.9, gaze: 'down', bob: 0.5, hands: 'sad', motes: 0 }),
-  offline: L({ glow: '#9fb3c9', open: 0.42, slant: -0.12, smile: -0.05, blush: 0, pitch: -0.06, ears: -0.6, gaze: 'down', bob: 0.5, pulse: 0, motes: 0 }),
-  paused: L({ glow: '#8ea8c4', open: 0, smile: 0.2, mouthW: 0.3, tilt: 0.16, pitch: -0.2, ears: -0.7, gaze: 'none', bob: 0.6, pulse: 0, hands: 'sleep', motes: 0, act: 'sleep' }),
+  starting: L({ open: 0, power: 1.5, pulse: 1, spin: 2, sparks: 1, gaze: 'none', smile: 0.1, skew: 0 }),
+  idle: neutral,
+  listening: L({ open: 0.95, size: 1.06, brow: 0.5, frown: -0.1, cocked: 0.3, smile: 0.35, tilt: 0.14, crown: 0.9, pulse: 1, power: 1.05, gaze: 'user', iris: 1.1 }),
+  thinking: L({ open: 0.68, brow: 0.25, frown: 0.25, cocked: 0.7, smile: 0, mouthW: 0.24, skew: 0.9, tilt: -0.12, pitch: 0.08, focus: 0.5, crown: 0.3, power: 0.95, pulse: 0.7, spin: 1.6, sparks: 0.7, gaze: 'up' }),
+  working: M('trabalhando', { act: 'screen' }),
+  approval: L({ eye: '#ffdca0', open: 1, size: 1.08, brow: 0.7, frown: -0.15, cocked: 0.5, smile: 0.15, mouth: 0.22, mouthW: 0.2, skew: 0, tilt: 0.08, crown: 0.8, power: 1.3, pulse: 1, gaze: 'user' }),
+  done: M('animado'),
+  error: M('raiva', { gaze: 'user' }),
+  offline: M('tedio', { eye: '#b9b4b8', line: '#a5332e', cocked: 0, skew: 0, frown: -0.6, open: 0.45, power: 0.2, tilt: 0.06, gaze: 'down' }),
+  paused: L({ eye: '#c9a8a2', open: 0, brow: -0.15, frown: -0.3, smile: 0.2, mouthW: 0.28, skew: 0, tilt: 0.16, pitch: -0.16, crown: -0.7, power: 0.22, pulse: 0, spin: 0, bob: 0.6, sparks: 0, gaze: 'none', act: 'sleep' }),
 };
+const only = (m: keyof typeof MOODS, p: Partial<Look> = {}): Partial<Look> => { const { act: _, ...rest } = MOODS[m]; return { ...rest, ...p }; };
 /** O que ele faz por conta própria, ou enquanto executa um pedido. Muda só o que difere do estado. */
 export const ACTS: Record<Exclude<Activity, 'none'>, Partial<Look>> = {
-  fly: { hands: 'fly', smile: 0.7, ears: -0.5, motes: 0.9, gaze: 'none' },
-  screen: { glow: '#8fe3ff', hands: 'swipe', gaze: 'prop', smile: 0.45, pulse: 0.5 },
-  tabs: { glow: '#8fe3ff', hands: 'tap', gaze: 'prop', smile: 0.8, open: 1, pulse: 0.6 },
-  search: { glow: '#8fe3ff', hands: 'lens', gaze: 'prop', slant: 0.12, smile: 0.35, pulse: 0.6 },
-  files: { glow: '#ffd27a', hands: 'sort', gaze: 'prop', smile: 0.6 },
-  sleep: { open: 0, hands: 'sleep', tilt: 0.16, pitch: -0.2, ears: -0.7, gaze: 'none', smile: 0.25, mouthW: 0.25, pulse: 0, motes: 0, bob: 0.7 },
-  wave: { hands: 'wave', happy: 1, smile: 1, mouth: 0.35, blush: 0.8, gaze: 'user', ears: 0.7 },
-  guard: { glow: '#ffb03b', hands: 'lens', gaze: 'prop', open: 1, wide: 1.06, slant: 0.2, smile: 0.15, ears: 0.4, pulse: 0.7, motes: 0.1 },
-  hold: { glow: '#ffb03b', hands: 'hold', gaze: 'prop', open: 1, wide: 1.1, slant: 0.42, smile: -0.35, mouth: 0.18, mouthW: 0.3, ears: -0.5, pulse: 1, motes: 0.6 },
-  dance: { hands: 'cheer', happy: 1, smile: 1, mouth: 0.5, blush: 0.8, gaze: 'user', ears: 0.6, motes: 1 },
+  fly: { smile: 0.8, skew: 0.4, slant: 0.3, open: 0.72, frown: 0.35, crown: -0.5, power: 1.3, spin: 3, sparks: 1, gaze: 'none' },
+  screen: only('trabalhando'),
+  tabs: only('trabalhando', { open: 0.8, brow: 0.1, frown: 0.2, smile: 0.5 }),
+  search: only('trabalhando', { cocked: 0.5, brow: 0.05 }),
+  files: only('trabalhando', { open: 0.72, smile: 0.35 }),
+  sleep: { open: 0, brow: -0.15, frown: -0.3, cocked: 0, tilt: 0.16, pitch: -0.16, crown: -0.7, gaze: 'none', smile: 0.2, skew: 0, mouth: 0, mouthW: 0.25, power: 0.25, pulse: 0, spin: 0, sparks: 0, bob: 0.7 },
+  bored: only('tedio'),
+  wave: only('animado', { happy: 1, mouth: 0.6, cocked: 0.3 }),
+  dance: only('animado', { happy: 0.9 }),
+  guard: { open: 0.74, slant: 0.5, brow: -0.2, frown: 0.6, smile: -0.25, skew: 0, mouthW: 0.36, focus: 0.7, crown: 0.6, power: 1.2, pulse: 0.5, spin: 1.5, gaze: 'prop' },
+  hold: only('raiva', { gaze: 'prop' }),
 };

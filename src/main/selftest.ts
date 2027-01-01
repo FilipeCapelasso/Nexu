@@ -3,7 +3,8 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as native from './native';
-import { findClaudeTab, startApps } from './win';
+import { Tabs } from './tabs';
+import { openTabHelper, startApps } from './win';
 import { Voice } from './voice';
 import { Guard } from './guard';
 import { capture } from './eyes';
@@ -17,7 +18,7 @@ export async function selfTest(res: { vad: string; voiceWorker: string; guardWor
   await check('janelas do Windows', () => { if (!native.isSupported()) throw new Error(native.loadFailure() || 'sem suporte'); return `${native.listWindows().length} abertas`; });
   await check('janela da frente', () => { native.foregroundApp(); native.focusApp(/^nenhum$/, /./); return native.processInFront(process.pid); });
   await check('menu Iniciar', async () => { const n = (await startApps()).length; if (n < 3) throw new Error(`só ${n}`); return `${n} programas`; });
-  await check('abas do navegador', async () => JSON.stringify(await findClaudeTab('tab')));
+  await check('abas do navegador', async () => { const t = new Tabs({ open: openTabHelper, warn: () => {}, patience: 15_000, cold: 30_000 }), r = await t.find('tab'); t.stop(); if (r.tabs === null) throw new Error('o ajudante não respondeu'); return `${r.tabs} abas`; });
   await check('guarda', async () => { const g = new Guard(res.guardWorker, { tried: () => {}, lost: () => {} }); await g.start(); await new Promise((r) => setTimeout(r, 1500)); if (!g.active) throw new Error('parou sozinha'); g.stop(); return 'trava e solta'; });
   await check('foto da tela', async () => { const s = await capture(); return `${s.width} por ${s.height}`; });
   await check('atualizador', () => typeof (require('electron-updater') as typeof import('electron-updater')).autoUpdater.checkForUpdates);

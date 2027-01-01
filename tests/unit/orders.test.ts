@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { answer, GUIDE, httpsUrl, sessionSettings, StepSchema, TOOLS, type Hands } from '../../src/core/tools';
-import { findFiles, listFolder } from '../../src/core/explore';
+import { answer, DESK_TOOLS, GUIDE, httpsUrl, sessionSettings, StepSchema, TOOLS, type Hands } from '../../src/core/tools';
+import { findFiles, listFolder, readText } from '../../src/core/explore';
 import { quickIntent } from '../../src/core/intent';
 import { lookProblem, touchProblem } from '../../src/core/sensitive';
 import { Bridge } from '../../src/main/bridge';
@@ -26,6 +26,11 @@ describe('ferramentas das ordens do celular', () => {
     expect((await call(h, 'programa_abrir', { nome: 'xyzw' })).result.isError).toBe(true); expect((await call(h, 'programa_abrir', { nome: 'bloco', cmd: 'x' })).result.isError).toBe(true); expect((await call(h, 'constructor')).error).toBeTruthy(); expect((await call(h, 'tela_olhar')).result.content[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
   });
   it('endereços: só https comum', () => { expect(httpsUrl('exemplo.com/a')).toBe('https://exemplo.com/a'); expect(httpsUrl('http://exemplo.com')).toBe('https://exemplo.com/'); for (const u of ['file:///c:/x', 'javascript:alert(1)', 'https://a:b@c.com']) expect(() => httpsUrl(u)).toThrow(); });
+  it('a conversa do painel não vê nem chama o que é só do celular', async () => {
+    const list = ((await answer({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, hands(), '1', sig, DESK_TOOLS)) as any).result.tools.map((t: any) => t.name); expect(list).not.toContain('vigiar_parar'); expect(list).toContain('controle_usar');
+    const h = hands(); expect(((await answer({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'vigiar_parar' } }, h, '1', sig, DESK_TOOLS)) as any).error).toBeTruthy(); expect(h.guardStop).not.toHaveBeenCalled();
+  });
+  it('mudar arquivos, fechar programas e desligar perguntam no celular', () => { const { allow } = sessionSettings().permissions; for (const n of ['arquivo_ler', 'arquivo_mover', 'arquivo_lixeira', 'janela_fechar', 'energia']) { expect(Object.keys(TOOLS)).toContain(n); expect(allow).not.toContain(`mcp__nexus__${n}`); } });
   it('teclas livres não passam', () => { expect(StepSchema.safeParse({ acao: 'tecla', tecla: 'win+r' }).success).toBe(false); expect(StepSchema.safeParse({ acao: 'tecla', tecla: 'ctrl+s' }).success).toBe(true); });
   it('o guia cita só ferramentas que existem', () => { for (const n of GUIDE.match(/\b(vigiar|controle|avatar|tela)_[a-z_]+/g)!) expect(Object.keys(TOOLS)).toContain(n); });
 });
@@ -54,6 +59,6 @@ describe('console e arquivos', () => {
   it('comando fixo e caminhos perigosos recusados', () => { expect(centralCommand('C:\\a b\\claude.exe', 'C:\\d\\p.json', true)).toBe('/d /s /c "start "Nexus - ordens do celular" /min /wait "C:\\a b\\claude.exe" remote-control --name Nexus --permission-mode default --settings "C:\\d\\p.json""'); expect(() => centralCommand('C:\\a&b\\claude.exe', 'x', false)).toThrow(); });
   it('procura e lista só dentro do que foi liberado', async () => {
     const d = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), 'nx-')), a = path.join(d, 'Docs'), fora = path.join(d, 'fora'); fs.mkdirSync(path.join(a, 'sub/node_modules'), { recursive: true }); fs.mkdirSync(fora); fs.writeFileSync(path.join(a, 'sub/Planilha de Clientes.xlsx'), 'x'); fs.writeFileSync(path.join(a, 'sub/node_modules/clientes.js'), 'x'); fs.writeFileSync(path.join(fora, 'clientes.txt'), 'x'); if (process.platform !== 'win32') fs.symlinkSync(fora, path.join(a, 'atalho'));
-    const r = await findFiles([a], 'clientes planilha'); expect(r).toContain('Planilha de Clientes.xlsx'); expect(await findFiles([a], 'clientes')).not.toMatch(/node_modules|fora/); await expect(listFolder([a], fora)).rejects.toThrow('não está liberada'); expect(await listFolder([a], a)).toContain('[pasta] sub'); fs.rmSync(d, { recursive: true, force: true });
+    const r = await findFiles([a], 'clientes planilha'); expect(r).toContain('Planilha de Clientes.xlsx'); expect(await findFiles([a], 'clientes')).not.toMatch(/node_modules|fora/); await expect(listFolder([a], fora)).rejects.toThrow('não está liberada'); expect(await listFolder([a], a)).toContain('[pasta] sub'); fs.writeFileSync(path.join(a, '.env'), 'x'); fs.writeFileSync(path.join(a, 'foto'), Buffer.from([1, 0, 2])); expect(await readText([a], path.join(a, 'sub/Planilha de Clientes.xlsx'))).toBe('x'); for (const f of [path.join(fora, 'clientes.txt'), path.join(a, '.env'), path.join(a, 'foto'), a]) await expect(readText([a], f)).rejects.toThrow(); fs.rmSync(d, { recursive: true, force: true });
   });
 });

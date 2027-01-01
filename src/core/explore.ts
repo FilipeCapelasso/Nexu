@@ -18,6 +18,14 @@ export async function listFolder(folders: string[], folder?: string): Promise<st
   const lines = await Promise.all(all.slice(0, 200).map(async (e) => (e.isDirectory() ? `[pasta] ${e.name}` : `${e.name}${await info(path.join(real, e.name))}`)));
   return `${real}\n${lines.join('\n')}${all.length > 200 ? `\n… e mais ${all.length - 200}` : ''}`;
 }
+/** Costumam guardar senhas ou chaves. */
+const KEYS = /^(\.env.*|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|pfx|p12|kdbx|ppk))$/i;
+/** Conteúdo de um arquivo de texto das pastas liberadas. */
+export async function readText(folders: string[], file: string, max = 200_000): Promise<string> {
+  const real = await realInside(folders, file); if (!real || blockedFolderReason(path.dirname(real))) throw new Error('Esse arquivo não está em uma pasta liberada no Nexus.');
+  if (KEYS.test(path.basename(real))) throw new Error('Esse arquivo costuma guardar senhas ou chaves. Não leio.'); const st = await fs.stat(real); if (!st.isFile()) throw new Error('O caminho não é um arquivo.');
+  const h = await fs.open(real); try { const b = Buffer.alloc(Math.min(st.size, max)); await h.read(b, 0, b.length, 0); if (b.includes(0)) throw new Error('Esse arquivo não é de texto simples. Abra com arquivo_abrir e olhe a tela.'); return b.toString('utf8') + (st.size > max ? '\n… o arquivo continua' : ''); } finally { await h.close(); }
+}
 export async function findFiles(folders: string[], name: string, folder?: string, limitMs = 8000): Promise<string> {
   const roots = folder ? [await allowed(folders, folder)] : folders; if (!roots.length) return 'Nenhuma pasta liberada.';
   const words = fold(name).split(/\s+/).filter(Boolean), hits: string[] = [], end = Date.now() + limitMs, seen = new Set<string>(); let count = 0, cut = false; const queue = [...roots];

@@ -1,14 +1,15 @@
-/** Ferramentas que o Claude recebe quando a ordem vem do celular. Lista fechada: não há shell, comando livre nem exclusão de arquivos. */
+/** Ferramentas que o Claude recebe, tanto do celular quanto da conversa no painel. Lista fechada: não há shell, comando livre nem exclusão definitiva. */
 import { z } from 'zod';
-import { DOC_EXTENSIONS, ORGANIZE_MODES, type AppEntry, type Operation } from '../shared/contract';
+import path from 'node:path';
+import { DOC_EXTENSIONS, ORGANIZE_MODES, POWER_ACTIONS, SETTINGS_PAGES, type AppEntry, type Operation } from '../shared/contract';
 import { findApp } from './intent';
 
-export const KEYS = ['enter', 'tab', 'esc', 'backspace', 'delete', 'espaco', 'cima', 'baixo', 'esquerda', 'direita', 'pagina_acima', 'pagina_abaixo', 'inicio', 'fim', 'ctrl+a', 'ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+s', 'ctrl+f', 'ctrl+l', 'ctrl+t', 'ctrl+tab', 'shift+tab', 'alt+esquerda', 'f5'] as const;
+export const KEYS = ['enter', 'tab', 'esc', 'backspace', 'delete', 'espaco', 'cima', 'baixo', 'esquerda', 'direita', 'pagina_acima', 'pagina_abaixo', 'inicio', 'fim', 'ctrl+a', 'ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+s', 'ctrl+f', 'ctrl+l', 'ctrl+t', 'ctrl+tab', 'shift+tab', 'alt+esquerda', 'f5', 'f2', 'f11', 'ctrl+n', 'ctrl+o', 'ctrl+p', 'ctrl+w', 'ctrl+enter', 'shift+enter', 'alt+f4'] as const;
 export type Key = (typeof KEYS)[number];
 const px = z.number().min(0).max(4000);
 export const StepSchema = z.strictObject({
-  acao: z.enum(['ver', 'mover', 'clicar', 'clique_duplo', 'clique_direito', 'rolar', 'digitar', 'tecla', 'esperar']),
-  x: px.optional().describe('Posição na última imagem recebida'), y: px.optional(),
+  acao: z.enum(['ver', 'mover', 'clicar', 'clique_duplo', 'clique_direito', 'arrastar', 'rolar', 'digitar', 'tecla', 'esperar']),
+  x: px.optional().describe('Posição na última imagem recebida'), y: px.optional(), para_x: px.optional().describe('Destino, para arrastar'), para_y: px.optional(),
   texto: z.string().max(4000).optional().describe('Para digitar'), tecla: z.enum(KEYS).optional(),
   quantidade: z.number().int().min(-20).max(20).optional().describe('Para rolar: positivo desce, negativo sobe'),
 });
@@ -17,7 +18,7 @@ export interface Shot { data: string; mimeType: string; note: string }
 /** O que o aplicativo oferece às ferramentas. */
 export interface Hands {
   apps(): AppEntry[]; run(op: Operation): Promise<string>; status(): string;
-  find(name: string, folder?: string): Promise<string>; list(folder?: string): Promise<string>;
+  find(name: string, folder?: string): Promise<string>; list(folder?: string): Promise<string>; read(file: string): Promise<string>;
   guardStart(message?: string): Promise<string>; guardStop(): string; guardWait(minutes: number, signal: AbortSignal): Promise<string>;
   look(): Promise<Shot>; controlStart(minutes: number, why: string): Promise<Shot>; controlStep(s: Step): Promise<Shot>; controlEnd(): string;
   say(text: string, aloud: boolean): string;
@@ -49,6 +50,16 @@ export const TOOLS: Record<string, Tool> = {
   arquivo_abrir: tool('Abre um arquivo no programa padrão do computador. Não abre arquivos que executam código.', true, z.strictObject({ caminho: z.string().min(1).max(1024) }), (i, h) => h.run({ op: 'file.open', path: i.caminho })),
   pasta_organizar: tool('Organiza os arquivos soltos de uma pasta por tipo ou por mês. Nada é apagado e dá para desfazer no computador.', true, z.strictObject({ pasta: z.string().min(1).max(1024), modo: z.enum(['tipo', 'mes']) }), (i, h) => h.run({ op: 'folder.organize', path: i.pasta, mode: ORGANIZE_MODES[i.modo === 'tipo' ? 0 : 1] })),
   documento_criar: tool('Cria um documento novo em uma pasta liberada. Nunca sobrescreve.', true, z.strictObject({ pasta: z.string().min(1).max(1024), nome: z.string().min(1).max(80), formato: z.enum(DOC_EXTENSIONS), conteudo: z.string().max(200_000) }), (i, h) => h.run({ op: 'document.create', folder: i.pasta, name: i.nome, ext: i.formato, content: i.conteudo })),
+  arquivo_ler: tool('Lê um arquivo de texto das pastas liberadas.', false, z.strictObject({ caminho: z.string().min(1).max(1024) }), (i, h) => h.read(i.caminho)),
+  arquivo_mover: tool('Move, renomeia ou copia um arquivo ou pasta dentro das pastas liberadas. Nunca sobrescreve.', false, z.strictObject({ caminho: z.string().min(1).max(1024), pasta_destino: z.string().min(1).max(1024).optional().describe('Sem ela, fica na mesma pasta'), novo_nome: z.string().min(1).max(200).optional().describe('Com a extensão'), copiar: z.boolean().optional() }), (i, h) => h.run({ op: 'file.move', from: i.caminho, folder: i.pasta_destino ?? path.dirname(i.caminho), name: i.novo_nome ?? path.basename(i.caminho), copy: i.copiar ?? false })),
+  arquivo_lixeira: tool('Manda um arquivo ou pasta para a Lixeira do Windows. Dá para restaurar.', false, z.strictObject({ caminho: z.string().min(1).max(1024) }), (i, h) => h.run({ op: 'file.trash', path: i.caminho })),
+  pasta_abrir: tool('Abre uma pasta liberada no Explorador de Arquivos.', true, z.strictObject({ pasta: z.string().min(1).max(1024) }), (i, h) => h.run({ op: 'folder.open', path: i.pasta })),
+  pasta_criar: tool('Cria uma pasta vazia dentro de uma pasta liberada.', true, z.strictObject({ pasta: z.string().min(1).max(1024), nome: z.string().min(1).max(80) }), (i, h) => h.run({ op: 'folder.create', folder: i.pasta, name: i.nome })),
+  janela_fechar: tool('Fecha um programa ou janela, pelo nome do programa (fecha todas as janelas dele) ou por um trecho do título (fecha uma). O programa ainda pode perguntar se quer salvar.', false, z.strictObject({ nome: z.string().trim().min(2).max(120) }), (i, h) => h.run({ op: 'window.close', title: i.nome })),
+  janela_tamanho: tool('Minimiza, maximiza ou restaura uma janela, pelo nome do programa ou trecho do título.', true, z.strictObject({ nome: z.string().trim().min(2).max(120), como: z.enum(['minimizar', 'maximizar', 'restaurar']) }), (i, h) => h.run({ op: 'window.state', title: i.nome, state: ({ minimizar: 'minimize', maximizar: 'maximize', restaurar: 'restore' } as const)[i.como] })),
+  som: tool('Volume e música. Cada vez de aumentar ou diminuir muda 2 pontos.', true, z.strictObject({ acao: z.enum(['aumentar', 'diminuir', 'mudo', 'tocar_pausar', 'proxima', 'anterior']), vezes: z.number().int().min(1).max(50).optional() }), (i, h) => h.run({ op: 'media', key: ({ aumentar: 'up', diminuir: 'down', mudo: 'mute', tocar_pausar: 'play', proxima: 'next', anterior: 'previous' } as const)[i.acao], times: i.vezes ?? (i.acao === 'aumentar' || i.acao === 'diminuir' ? 5 : 1) })),
+  configuracoes_abrir: tool('Abre uma página das Configurações do Windows.', true, z.strictObject({ pagina: z.enum(SETTINGS_PAGES) }), (i, h) => h.run({ op: 'settings.open', page: i.pagina })),
+  energia: tool('Bloqueia, suspende, desliga ou reinicia o computador. Desligar e reiniciar esperam 30 segundos e podem ser cancelados.', false, z.strictObject({ acao: z.enum(['bloquear', 'suspender', 'desligar', 'reiniciar', 'cancelar']) }), (i, h) => h.run({ op: 'power', action: POWER_ACTIONS[['bloquear', 'suspender', 'desligar', 'reiniciar', 'cancelar'].indexOf(i.acao)]! })),
   vigiar_iniciar: tool('Começa a guarda: trava o mouse e o teclado do computador até segunda ordem. Quem mexer vê o avatar segurar o mouse e um aviso na tela.', true, z.strictObject({ aviso: z.string().trim().min(1).max(140).optional().describe('Frase mostrada a quem mexer; sem ela, usa a padrão') }), (i, h) => h.guardStart(i.aviso)),
   vigiar_esperar: tool('Durante a guarda, espera até alguém mexer no computador ou o tempo acabar, e conta o que houve. Chame de novo para continuar vigiando.', true, z.strictObject({ minutos: z.number().min(0.05).max(10) }), (i, h, s) => h.guardWait(i.minutos, s), true),
   vigiar_parar: tool('Termina a guarda e libera o mouse e o teclado.', false, none, (_i, h) => h.guardStop()),
@@ -58,6 +69,8 @@ export const TOOLS: Record<string, Tool> = {
   controle_soltar: tool('Devolve o mouse e o teclado quando terminar.', true, none, (_i, h) => h.controlEnd()),
 };
 export const SERVER = 'nexus';
+/** Na conversa do painel, a guarda só começa; quem termina é o celular. E não há por que o avatar repetir a resposta. */
+export const DESK_TOOLS: ReadonlySet<string> = new Set(Object.keys(TOOLS).filter((n) => !['vigiar_parar', 'vigiar_esperar', 'avatar_dizer'].includes(n)));
 /** Permissões das sessões abertas pelo celular. O terminal fica de fora; o que é sensível pergunta no app Claude. */
 export const sessionSettings = () => ({
   permissions: {
@@ -98,15 +111,15 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 interface Rpc { jsonrpc: '2.0'; id?: string | number | null; method?: string; params?: any }
 export const isSlow = (m: Rpc) => m?.method === 'tools/call' && TOOLS[m.params?.name]?.slow === true;
 /** Responde uma mensagem. Devolve null para avisos, que não têm resposta. */
-export async function answer(m: Rpc, h: Hands, version: string, signal: AbortSignal): Promise<object | null> {
+export async function answer(m: Rpc, h: Hands, version: string, signal: AbortSignal, only?: ReadonlySet<string>): Promise<object | null> {
   const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id ?? null, result }), bad = (code: number, message: string) => ({ jsonrpc: '2.0', id: m?.id ?? null, error: { code, message } });
   if (!m || typeof m !== 'object' || Array.isArray(m) || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return bad(-32600, 'Pedido inválido.');
   if (m.id === undefined || m.id === null) return null;
   if (m.method === 'initialize') return ok({ protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1], capabilities: { tools: {} }, serverInfo: { name: SERVER, title: 'Claude Nexus', version } });
   if (m.method === 'ping') return ok({});
-  if (m.method === 'tools/list') return ok({ tools: Object.entries(TOOLS).map(([name, t]) => { const { $schema: _s, ...inputSchema } = z.toJSONSchema(t.input) as Record<string, unknown>; return { name, description: t.about, inputSchema }; }) });
+  if (m.method === 'tools/list') return ok({ tools: Object.entries(TOOLS).filter(([n]) => !only || only.has(n)).map(([name, t]) => { const { $schema: _s, ...inputSchema } = z.toJSONSchema(t.input) as Record<string, unknown>; return { name, description: t.about, inputSchema }; }) });
   if (m.method !== 'tools/call') return bad(-32601, 'Método desconhecido.');
-  const name = m.params?.name; if (typeof name !== 'string' || !Object.hasOwn(TOOLS, name)) return bad(-32602, 'Ferramenta desconhecida.');
+  const name = m.params?.name; if (typeof name !== 'string' || !Object.hasOwn(TOOLS, name) || (only && !only.has(name))) return bad(-32602, 'Ferramenta desconhecida.');
   const input = TOOLS[name]!.input.safeParse(m.params.arguments ?? {}); const fail = (text: string) => ok({ content: [{ type: 'text', text }], isError: true });
   if (!input.success) return fail(`Dados inválidos: ${input.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ')}`);
   try { const r = await TOOLS[name]!.run(input.data, h, signal); return ok({ content: typeof r === 'string' ? [{ type: 'text', text: r }] : r }); }

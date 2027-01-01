@@ -54,9 +54,9 @@ export async function realInside(folders: string[], p: string): Promise<string |
 }
 
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
-export function safeFileName(name: string): string | null {
+export function safeFileName(name: string, max = 80): string | null {
   const s = name.trim().replace(/[. ]+$/, '');
-  if (!s || s.length > 80 || /[<>:"/\\|?*\u0000-\u001f]/.test(s) || RESERVED.test(s) || s.startsWith('.')) return null;
+  if (!s || s.length > max || /[<>:"/\\|?*\u0000-\u001f]/.test(s) || RESERVED.test(s) || s.startsWith('.')) return null;
   return s;
 }
 

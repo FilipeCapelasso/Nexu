@@ -1,10 +1,14 @@
 import { app, BrowserWindow, clipboard, dialog, net, Notification, powerMonitor, powerSaveBlocker, shell, type IpcMainInvokeEvent } from 'electron';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AVATAR_CHANNELS, REQUESTS, type Activity, type Alert, type AppEntry, type AppState, type AvatarState, type Current, type ChatMessage, type ClaudeStatus, type Operation, type Origin, type Pushed, type Reply, type RemoteStatus, type RequestInput, type RequestName, type TaskView } from '../shared/contract';
-import { ask, ClaudeError, findClaude, parseProposal, probe, run, taskPrompt } from '../core/claude';
+import { ClaudeError, ClaudeLine, findClaude, probe, run } from '../core/claude';
+import { DESK_TOOLS, SERVER } from '../core/tools';
+import { Bridge } from './bridge';
+import * as input from './input';
+import { Tabs } from './tabs';
 import { hasHooks, setHooks, type Notice } from '../core/hooks';
 import { quickIntent, wantsAction } from '../core/intent';
 import { readExport, Topics, type Conversation } from '../core/topics';
@@ -21,7 +25,7 @@ import { Orders, type Stage } from './orders';
 import { Notices } from './notices';
 import { Updater } from './updater';
 import { Voice } from './voice';
-import { findClaudeTab, startApps } from './win';
+import { openTabHelper, startApps } from './win';
 import news from '../../NOVIDADES.json';
 
 export interface Ui { push: (m: Pushed) => void; openPanel: (section?: string) => void; panel: () => BrowserWindow | null; role: (e: IpcMainInvokeEvent) => 'avatar' | 'panel' | null; settingsChanged: () => void; /** Alguém chamou: o avatar para o que faz e presta atenção. */ wake: () => void; stage: Stage }
@@ -29,6 +33,7 @@ const LINKS = {
   'claude-code': 'https://code.claude.com/docs/en/setup', 'claude-desktop': 'https://claude.com/download',
   'remote-docs': 'https://code.claude.com/docs/en/remote-control', mobile: 'https://code.claude.com/docs/en/mobile',
 } as const;
+const SETTINGS = { inicio: '', wifi: 'network-wifi', bluetooth: 'bluetooth', som: 'sound', tela: 'display', energia: 'powersleep', aplicativos: 'appsfeatures', papel_de_parede: 'personalization-background', atualizacao: 'windowsupdate', impressoras: 'printers', idioma: 'regionlanguage', data_hora: 'dateandtime', privacidade: 'privacy', armazenamento: 'storagesense', mouse: 'mousetouchpad', notificacoes: 'notifications' } as const;
 type Handlers = { [K in RequestName]: (input: RequestInput<K>) => unknown };
 
 export class Controller {
@@ -39,7 +44,9 @@ export class Controller {
   private approvals = new Map<string, (ok: boolean) => void>();
   private picked = new Set<string>();
   private chatAbort: AbortController | null = null;
-  private session: string | null = null;
+  private session: string | null = null; private line = new ClaudeLine(); private tabs: Tabs | null = null;
+  /** Ferramentas da conversa: endereço só deste computador, com uma senha nova a cada vez que o Nexus abre. */
+  private desk: Bridge | null = null; private deskReady: Promise<string | null> = Promise.resolve(null); private deskTasks: string[] = [];
   private claude: ClaudeStatus = { installed: false, version: null, path: null, loggedIn: null, desktop: false, detail: 'Verificando…' };
   private remote: RemoteStatus = { running: false, folder: null, startedAt: null, note: '' };
   private remoteProc: ChildProcess | null = null; private blocker: number | null = null;
@@ -74,6 +81,8 @@ export class Controller {
         openFile: async (p) => { const e = await shell.openPath(p); if (e) throw new Error(e); },
         listWindows: async () => native.listWindows(), focusWindow: async (t) => native.focusWindow(t),
         openClaude: (t) => this.openClaude(t), openUrl: (u) => this.openUrl(u), startGuard: () => this.orders.guardHere(),
+        closeWindows: async (t) => native.closeWindows(t), showWindow: async (t, s) => native.showWindow(t, s), media: async (k, n) => input.media(k, n), power: (a) => this.power(a),
+        openSettings: async (p) => { if (process.platform !== 'win32') throw new Error('As configurações do Windows só existem no Windows.'); await shell.openExternal('ms-settings:' + SETTINGS[p]); }, trash: (p) => shell.trashItem(p),
       } }),
       approve: (t, signal) => new Promise((resolve) => {
         const done = (ok: boolean) => { this.approvals.delete(t.id); resolve(ok); };
@@ -86,6 +95,8 @@ export class Controller {
     this.orders = new Orders(resources.guardWorker, { log: this.log, queue: this.queue, stage: { ...ui.stage, guard: (on) => { ui.stage.guard(on); this.syncEar(); } }, phone: () => this.central.status.phase === 'ready' && this.online, settings: () => this.store.settings(), paused: () => this.paused, apps: () => this.allApps(), folders: () => this.allFolders(), act: (op) => this.act(op, 'claude'), show: (a, x, t, ms) => this.show(a, x, t, ms), speak: (t) => this.speak(t), changed: () => this.changed(),
       extra: () => (this.alerts.length ? `Avisos do Claude Code: ${this.alerts.slice(0, 5).map((a) => `${a.project} (${a.kind === 'permission' ? 'pede permissão' : a.kind === 'question' ? 'fez uma pergunta' : 'terminou'})`).join(', ')}.` : '') });
     this.central = new Central({ folder: path.join(test ? dataDir : app.getPath('documents'), 'Nexus'), dataDir, version: app.getVersion(), hands: this.orders, log: this.log, claude: () => this.claude, online: () => this.online, get: (k) => this.store.meta(k) || null, set: (k, v) => this.store.setMeta(k, v), changed: () => this.changed(), onOrder: () => { this.orders.lastOrder = Date.now(); } });
+    this.deskReady = this.openDesk(dataDir);
+    if (process.platform === 'win32') { this.tabs = new Tabs({ open: openTabHelper, warn: (s) => this.log.warn(s) }); if (!this.store.settings().economy) this.tabs.warm(); }
     if (process.platform === 'win32' && !this.store.meta('semeado')) {
       const sys = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
       for (const [n, f] of [['Bloco de Notas', 'notepad.exe'], ['Calculadora', 'calc.exe']] as const) if (fs.existsSync(path.join(sys, f))) this.store.addApp(n, path.join(sys, f));
@@ -95,16 +106,16 @@ export class Controller {
     if (process.platform === 'win32' || process.env.NEXUS_TEST_HOME) for (const k of ['downloads', 'documents', 'desktop', 'pictures', 'videos', 'music'] as const) { try { const f = app.getPath(k); if (fs.existsSync(f) && !blockedFolderReason(f)) this.folders.push(f); } catch { /* pasta que não existe neste usuário */ } }
     this.tick(); void this.refreshClaude().then(() => { if (this.store.settings().remoteOrders) { this.syncPower(); void this.central.start(); } }); void this.refreshApps();
     try { if (fs.existsSync(this.chatsFile)) this.topics.setChats(readExport(JSON.parse(fs.readFileSync(this.chatsFile, 'utf8')))); } catch (e) { this.log.warn('Chats importados ilegíveis: ' + String(e)); }
-    void this.topics.refresh().then(() => this.changed()); this.timers.push(setInterval(() => void this.refreshApps(), 30 * 60_000));
+    void this.refreshTopics().then(() => this.changed()); this.timers.push(setInterval(() => void this.refreshApps(), 30 * 60_000));
     // A pasta de avisos também serve de sinal para o Claude Code: sem ela, o aviso não faz nada.
     this.store.setSettings({ claudeNotices: hasHooks(this.settingsFile) }); if (this.store.settings().claudeNotices) this.notices.start();
     this.updater.start(); this.greet(); this.syncEar();
-    setTimeout(() => { this.booting = false; this.changed(); }, 2600);
+    setTimeout(() => { this.booting = false; this.changed(); }, 900);
     this.log.info(`Iniciado ${app.getVersion()} em ${process.platform} ${process.arch}`); const nf = native.loadFailure(); if (nf) this.log.error('A ligação com o Windows não carregou: ' + nf);
   }
   private chatsFile: string;
 
-  dispose() { this.orders.halt('quit'); this.central.stop(true); this.timers.forEach(clearInterval); clearTimeout(this.pushTimer); clearTimeout(this.flashTimer); this.chatAbort?.abort(); this.queue.cancelAll(); this.voice.stop(); this.notices.stop(); this.updater.stop(); clearTimeout(this.doingTimer); if (this.blocker !== null) powerSaveBlocker.stop(this.blocker); this.log.info('Encerrado'); this.store.close(); }
+  dispose() { this.orders.halt('quit'); this.central.stop(true); this.timers.forEach(clearInterval); clearTimeout(this.pushTimer); clearTimeout(this.flashTimer); this.chatAbort?.abort(); this.line.close(); this.tabs?.stop(); this.desk?.stop(); this.queue.cancelAll(); this.voice.stop(); this.notices.stop(); this.updater.stop(); clearTimeout(this.doingTimer); if (this.blocker !== null) powerSaveBlocker.stop(this.blocker); this.log.info('Encerrado'); this.store.close(); }
 
   private tick() {
     const online = !app.isPackaged && process.env.NEXUS_TEST_OFFLINE ? false : net.isOnline();
@@ -139,7 +150,7 @@ export class Controller {
     const run = tasks.find((t) => t.status === 'running'); if (run) return ['working', run.title];
     if (this.doing) return ['working', this.doing.title];
     if (this.orders.guard.countdown) return ['approval', `De guarda em ${this.orders.guard.countdown}. Clique em mim para desistir`];
-    if (this.orders.control) return ['working', 'Seguindo suas ordens do celular'];
+    if (this.orders.control) return ['working', this.orders.control.by === 'here' ? 'Usando o mouse. Ctrl+Alt+Espaço interrompe' : 'Seguindo suas ordens do celular'];
     if (this.chatAbort) return ['thinking', 'Pensando'];
     if (this.flash) return [this.flash.state, this.flash.detail];
     if (this.orders.guard.on) return ['working', 'De guarda: mouse e teclado travados'];
@@ -163,10 +174,10 @@ export class Controller {
     }
     this.changed();
   }
-  submit(op: Operation, origin: Origin) { return this.queue.submit(op, origin, describe(op, this.allApps())); }
-  private act(op: Operation, origin: Origin) {
-    const t = this.submit(op, origin); if (t.status === 'denied') return t;
-    const kind: Activity = op.op === 'web.search' ? 'search' : op.op.startsWith('folder.') || op.op === 'document.create' ? 'files' : op.op === 'window.list' || op.op === 'window.focus' || op.op === 'guard.start' ? 'screen' : 'tabs'; this.show(kind, op.op === 'web.search' ? op.query : '', t.title); return t;
+  submit(op: Operation, origin: Origin, now = false) { return this.queue.submit(op, origin, describe(op, this.allApps()), now); }
+  private act(op: Operation, origin: Origin, now = false) {
+    const t = this.submit(op, origin, now); if (t.status === 'denied') return t;
+    const kind: Activity = op.op === 'web.search' ? 'search' : op.op.startsWith('folder.') || op.op.startsWith('file.') || op.op === 'document.create' ? 'files' : op.op.startsWith('window.') || op.op === 'guard.start' ? 'screen' : 'tabs'; this.show(kind, op.op === 'web.search' ? op.query : '', t.title, op.op === 'claude.open' ? 1200 : 2400); return t;
   }
 
   setPaused(on: boolean, reason: 'user' | 'lock') {
@@ -196,14 +207,26 @@ export class Controller {
       await shell.openExternal(t === 'desktop' ? 'claude://claude.ai/new' : 'claude://code/new'); return 'Claude Desktop aberto.';
     }
     if (process.platform === 'win32') {
-      try { const hit = await findClaudeTab(t); this.log.info(`Busca de aba (${t}): ${hit.found ? 'achou' : 'não achou'} em ${hit.tabs} abas`); if (hit.found && hit.hwnd) { native.focusHandle(hit.hwnd); return 'Voltei para a aba do Claude que já estava aberta.'; } }
+      const back = 'Voltei para a aba do Claude que já estava aberta.', t0 = Date.now();
+      try {
+        if (native.focusClaudeWindow(t)) { this.log.info(`Aba do Claude (${t}) já à vista, em ${Date.now() - t0} ms`); return back; }
+        const r = await this.tabs!.find(t); this.log.info(`Busca de aba (${t}): ${r.hit ? 'achou' : r.tabs === null ? 'sem resposta a tempo' : `não achou em ${r.tabs} abas`}, em ${Date.now() - t0} ms`);
+        if (r.hit && (await r.hit.select())) { native.focusHandle(r.hit.hwnd); return back; }
+      }
       catch (e) { this.log.warn('Busca de aba: ' + (e instanceof Error ? e.message : String(e))); }
       if (t === 'tab' && native.focusApp(/^claude\.exe$/i, /./)) return 'Voltei para o Claude Desktop, que já estava aberto.';
     }
     await this.openUrl(t === 'code' ? 'https://claude.ai/code' : 'https://claude.ai/new'); return 'Não achei uma aba do Claude aberta, então abri uma nova.';
   }
   /** Clique no avatar. */
-  click() { if (this.orders.cancelCountdown()) { this.flashState('done', 'Guarda cancelada'); return; } const a = this.store.settings().clickAction; if (a === 'panel' || this.paused || this.approvals.size) this.ui.openPanel(this.approvals.size ? 'tarefas' : undefined); else this.act({ op: 'claude.open', target: a }, 'user'); }
+  click() { if (this.orders.cancelCountdown()) { this.flashState('done', 'Guarda cancelada'); return; } const a = this.store.settings().clickAction; if (a === 'panel' || this.paused || this.approvals.size) this.ui.openPanel(this.approvals.size ? 'tarefas' : undefined); else this.act({ op: 'claude.open', target: a }, 'user', true); }
+  /** O cursor chegou no avatar: adianta o que o clique vai precisar. */
+  near() { if (!this.paused && this.store.settings().clickAction === 'tab') this.tabs?.look(); }
+  private async power(a: 'lock' | 'sleep' | 'shutdown' | 'restart' | 'cancel') {
+    if (process.platform !== 'win32') throw new Error('Isso funciona somente no Windows.'); if (a === 'lock' || a === 'sleep') return native.lockOrSleep(a);
+    const r = await run(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'shutdown.exe'), a === 'cancel' ? ['/a'] : [a === 'restart' ? '/r' : '/s', '/t', '30']);
+    if (r.code !== 0) throw new Error(a === 'cancel' ? 'Não havia desligamento marcado.' : 'O Windows recusou. Pode já haver um desligamento marcado.');
+  }
 
   private say(role: ChatMessage['role'], text: string, taskIds?: string[], aloud = role === 'claude') { const m: ChatMessage = { id: randomUUID(), role, text, at: Date.now(), ...(taskIds?.length ? { taskIds } : {}) }; this.store.addChat(m); const speak = aloud && (this.fromVoice || this.store.settings().speakReplies); this.ui.push({ type: 'chat.message', message: m, speak }); if (aloud && !speak) this.followUp(); return m; }
 
@@ -214,7 +237,7 @@ export class Controller {
   private setHearing(on: boolean) { clearTimeout(this.hearTimer); this.hearing = on; if (on) this.hearTimer = setTimeout(() => this.setHearing(false), 30_000); this.changed(); }
   private onEar(e: EarEvent) {
     if (this.paused) return;
-    if (e.type === 'wake') { this.ui.push({ type: 'chime', on: true }); this.ui.wake(); this.setHearing(true); return; }
+    if (e.type === 'wake') { void this.warmChat(); this.ui.push({ type: 'chime', on: true }); this.ui.wake(); this.setHearing(true); return; }
     if (e.type === 'silence') { this.setHearing(false); this.fromVoice = false; return; }
     this.setHearing(false); this.fromVoice = true;
     if (!e.text) { this.speak(['Fala, parceiro!', 'Oi! Tô aqui.', 'Diga lá, parceiro.'][Math.floor(Math.random() * 3)]!); return; }
@@ -253,7 +276,7 @@ export class Controller {
   /** Decide em qual conversa o assunto continua. Devolve true quando a conversa mora em outro lugar e a pessoa foi levada até lá. */
   private async route(text: string): Promise<boolean> {
     const recall = /\b(lembra|lembrar|aquel[ea] (conversa|papo|chat|assunto|projeto)|a gente (falou|conversou|tava|estava)|nossas? conversas?|continu(a|ar|e|ando)|retom(a|ar|e)|onde (a gente )?par(amos|ou))\b/i.test(text);
-    await this.topics.refresh(); const hits = this.topics.search(text); const mine = this.session ? hits.find((h) => h.conversation.id === this.session) : undefined, top = hits.find((h) => h.conversation.id !== this.session);
+    await Promise.race([this.refreshTopics(), new Promise((r) => setTimeout(r, 400))]); const hits = this.topics.search(text); const mine = this.session ? hits.find((h) => h.conversation.id === this.session) : undefined, top = hits.find((h) => h.conversation.id !== this.session);
     const go = top && (top.strong || recall) && (!this.session || (top.strong && top.score > 1.5 * (mine?.score ?? 0) && (recall || (mine?.shared.length ?? 0) < top.shared.length)));
     if (go) return this.resume(top.conversation, text);
     if (recall && !this.session) { this.current = { kind: 'new', title: 'Conversa nova' }; const q = `Procure nas nossas conversas anteriores sobre este assunto e continue de onde paramos: ${text}`;
@@ -262,44 +285,49 @@ export class Controller {
     if (!this.session) this.current = { kind: 'new', title: 'Conversa nova' };
     return false;
   }
+  private topicsBusy: Promise<void> | null = null;
+  /** Com muitas conversas guardadas a leitura demora: quem está esperando usa o que já foi lido. */
+  private refreshTopics() { return (this.topicsBusy ??= this.topics.refresh().catch((e) => this.log.warn('Conversas: ' + String(e))).finally(() => { this.topicsBusy = null; })); }
+  private async openDesk(dir: string): Promise<string | null> {
+    try {
+      const token = randomBytes(32).toString('hex'), b = new Bridge({ token, version: app.getVersion(), only: DESK_TOOLS, hands: this.orders.here((id) => this.deskTasks.push(id)), seen: (_m, t) => { if (t) this.log.info(`Conversa usou ${t.slice(0, 40)}`); }, warn: (s) => this.log.warn(s) }); await b.start(0); this.desk = b;
+      const f = path.join(dir, 'ferramentas.json'); fs.rmSync(f, { force: true }); fs.writeFileSync(f, JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: b.url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600 }); return f;
+    } catch (e) { this.log.error('As ferramentas da conversa não abriram', e); return null; }
+  }
+  private async lineSetup() { const s = this.store.settings(), memory = s.memoryEnabled ? this.store.memory().slice(0, 15).map((m) => m.text.slice(0, 400)) : undefined; return { file: this.claude.path!, cwd: this.sessionCwd || this.work, resume: this.session, tools: await this.deskReady, ...(memory ? { memory } : {}) }; }
+  /** O painel abriu ou alguém chamou: o Claude Code já fica de pé para a mensagem que vem. */
+  async warmChat() { if (this.paused || this.chatAbort || !this.claude.installed || this.claude.loggedIn === false || this.store.settings().economy) return; const o = await this.lineSetup(); if (!this.chatAbort && !this.paused) this.line.warm(o); }
+  /** Atalho de teclado: larga o mouse e para. */
+  stopChat() { this.chatAbort?.abort(); this.orders.controlEnd('here'); }
   private async resume(c: Conversation, text: string): Promise<boolean> {
     this.show('search', c.title, 'Procurando nas nossas conversas');
     if (c.kind === 'chat') { clipboard.writeText(text); if (app.getApplicationNameForProtocol('claude://')) await shell.openExternal(`claude://claude.ai/chat/${c.id}`); else await this.openUrl(`https://claude.ai/chat/${c.id}`); this.say('system', `Já falamos disso no chat “${c.title}”. Abri a conversa e copiei sua frase: é só colar e continuar por lá.`, undefined, true); return true; }
     const pid = await this.sessionPid(c.id); if (pid !== null) { let w: string | null = null; try { w = native.focusProcess(pid); } catch { /* sem acesso às janelas */ } if (w) { clipboard.writeText(text); this.say('system', `Essa conversa (“${c.title}”) está aberta agora no Claude Code. Trouxe a janela e copiei sua frase: é só colar.`, undefined, true); return true; } }
     this.session = c.id; this.sessionCwd = c.cwd && fs.existsSync(c.cwd) ? c.cwd : null; this.current = { kind: 'code', title: c.title }; this.say('system', `Continuando a conversa “${c.title}”, de ${new Date(c.at).toLocaleDateString('pt-BR')}.`); return false;
   }
-  private async chat(text: string, want: 'auto' | 'talk' | 'task') {
+  private async chat(text: string, want: 'auto' | 'talk') {
     if (this.chatAbort) throw new Error('Espere a resposta atual terminar ou interrompa-a.');
     if (this.paused) throw new Error('O Nexus está pausado. Retome para conversar.');
-    const apps = this.allApps(), quick = want === 'auto' ? quickIntent(text, apps) : null;
-    if (quick) { this.say('user', text); const t = this.act(quick, 'user'); this.say('claude', t.status === 'denied' ? t.error ?? 'Não deu para fazer isso agora.' : `${t.title.replace(/^Abrir/, 'Abrindo').replace(/^Pesquisar/, 'Pesquisando').replace(/^Ir para/, 'Indo para')}.`, [t.id]); return; }
+    const apps = this.allApps(), quick = want === 'auto' ? quickIntent(text, apps, this.allFolders()) : null;
+    if (quick) { this.say('user', text); const t = this.act(quick, 'user'); this.say('claude', t.status === 'denied' ? t.error ?? 'Não deu para fazer isso agora.' : `${t.title.replace(/^Ir /, 'Indo ').replace(/^(\S+)(ar|ir|er)(?= )/, '$1$2ndo').replace(/^(\S+)rndo/, '$1ndo')}.`, [t.id]); return; }
     if (!this.claude.installed || !this.claude.path) throw new Error('O Claude Code não está instalado. Veja como instalar em Ajustes.');
-    const mode = want === 'auto' ? (wantsAction(text) ? 'task' : 'talk') : want;
     this.say('user', text);
-    const abort = (this.chatAbort = new AbortController()); this.changed();
-    const s = this.store.settings(); const memory = s.memoryEnabled ? this.store.memory().slice(0, 15).map((m) => m.text.slice(0, 400)) : undefined;
-    const live = randomUUID();
+    const abort = (this.chatAbort = new AbortController()); this.deskTasks = []; this.changed(); const live = randomUUID();
     try {
-      if (mode === 'talk' && (await this.route(text))) return;
+      // Um pedido de ação não é assunto antigo: vai direto.
+      if (!(want === 'auto' && wantsAction(text)) && (await this.route(text))) return;
       if (abort.signal.aborted) throw new ClaudeError('Resposta interrompida.', 'cancelled');
-      const send = () => ask({ file: this.claude.path!, cwd: (mode === 'talk' && this.sessionCwd) || this.work, prompt: text, mode, signal: abort.signal, ...(memory ? { memory } : {}), resume: this.session,
-        ...(mode === 'task' ? { system: taskPrompt({ apps, folders: this.allFolders(), free: s.freeMode }) } : { onDelta: (t: string) => this.ui.push({ type: 'chat.delta', id: live, text: t }) }) });
+      const send = async () => this.line.ask({ ...(await this.lineSetup()), prompt: text, signal: abort.signal, onDelta: (t) => this.ui.push({ type: 'chat.delta', id: live, text: t }) });
       const r = await send().catch((e) => { if (!(e instanceof ClaudeError) || e.kind !== 'other' || !this.session || !/no conversation found|session/i.test(e.message)) throw e; this.session = null; this.sessionCwd = null; this.current = { kind: 'new', title: 'Conversa nova' }; this.say('system', 'Essa conversa não pôde ser retomada, então comecei uma nova.'); return send(); });
       if (abort.signal.aborted) throw new ClaudeError('Resposta interrompida.', 'cancelled');
-      this.chatAbort = null;
-      if (mode === 'talk') { this.session = r.sessionId; this.current ??= { kind: 'new', title: 'Conversa nova' }; this.say('claude', r.text); return; }
-      const p = parseProposal(r.structured ?? r.text);
-      if (!p) throw new Error('O Claude respondeu fora do formato esperado. Nada foi executado. Tente reformular.');
-      const ids = p.operations.map((o) => this.act(o, 'claude').id);
-      this.say('claude', p.reply, ids);
-      if (p.rejected) this.say('system', `${p.rejected} ${p.rejected === 1 ? 'operação proposta foi descartada' : 'operações propostas foram descartadas'} por não existir no Nexus.`);
+      this.chatAbort = null; this.session = r.sessionId; this.current ??= { kind: 'new', title: 'Conversa nova' }; this.say('claude', r.text || 'Feito.', this.deskTasks);
     } catch (e) {
       const kind = e instanceof ClaudeError ? e.kind : 'other'; const msg = e instanceof Error ? e.message : String(e);
       this.chatAbort = null; this.say('system', msg, undefined, kind !== 'cancelled'); this.log.warn(`Conversa: ${kind}`);
       if (kind !== 'cancelled') this.flashState('error', msg);
       if (kind === 'login') void this.refreshClaude();
       if (this.session && kind === 'other') { this.session = null; this.sessionCwd = null; this.current = null; }
-    } finally { this.chatAbort = null; this.changed(); }
+    } finally { this.chatAbort = null; this.orders.controlEnd('here'); this.changed(); }
   }
   private async pick(o: Electron.OpenDialogOptions) { const p = this.ui.panel(); const r = p ? await dialog.showOpenDialog(p, o) : await dialog.showOpenDialog(o); return r.canceled ? null : r.filePaths[0] ?? null; }
   private requireClaude() { if (!this.claude.path) throw new Error('O Claude Code não está instalado.'); return this.claude.path; }
@@ -311,7 +339,7 @@ export class Controller {
     'approval.answer': ({ taskId, approve }) => { const f = this.approvals.get(taskId); if (!f) throw new Error('Esse pedido de aprovação já foi encerrado.'); f(approve); },
     'chat.send': ({ text, mode }) => { this.fromVoice = false; void this.chat(text, mode).catch((e) => { this.say('system', e instanceof Error ? e.message : String(e)); }); },
     'chat.stop': () => this.chatAbort?.abort(),
-    'chat.reset': () => { this.chatAbort?.abort(); this.session = null; this.sessionCwd = null; this.current = null; this.store.clearChat(); this.ui.push({ type: 'chat.cleared' }); this.changed(); },
+    'chat.reset': () => { this.chatAbort?.abort(); this.line.close(); this.session = null; this.sessionCwd = null; this.current = null; this.store.clearChat(); this.ui.push({ type: 'chat.cleared' }); this.changed(); void this.warmChat(); },
     'history.list': () => ({ tasks: this.store.history(), chat: this.store.chat() }),
     'history.clear': () => this.store.clearHistory(),
     'settings.set': (p) => {

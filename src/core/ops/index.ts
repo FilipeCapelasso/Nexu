@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { AppEntry, Operation, Plan } from '../../shared/contract';
 import type { Preparer, Prepared } from '../queue';
 import type { Store } from '../store';
-import { blockedAppReason, blockedFolderReason, isExecutableFile, realInside, safeFileName } from '../paths';
+import { blockedAppReason, blockedFolderReason, isExecutableFile, isInside, realInside, safeFileName } from '../paths';
 import { executeMoves, planOrganize, removeEmptyDirs, reverseMoves } from './organize';
 
 export interface WindowInfo { title: string; app: string }
@@ -17,6 +17,12 @@ export interface Platform {
   openClaude: (target: 'tab' | 'chat' | 'code' | 'desktop') => Promise<string>;
   openUrl: (url: string) => Promise<void>;
   startGuard: () => Promise<string>;
+  closeWindows: (title: string) => Promise<string[]>;
+  showWindow: (title: string, state: 'minimize' | 'maximize' | 'restore') => Promise<string | null>;
+  media: (key: Extract<Operation, { op: 'media' }>['key'], times: number) => Promise<void>;
+  power: (action: Extract<Operation, { op: 'power' }>['action']) => Promise<void>;
+  openSettings: (page: Extract<Operation, { op: 'settings.open' }>['page']) => Promise<void>;
+  trash: (p: string) => Promise<void>;
 }
 export const START_APP = 'shell:AppsFolder\\';
 export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
@@ -33,6 +39,12 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
     if (why) throw new Error(why);
     if (!(await fs.stat(real)).isDirectory()) throw new Error('O caminho não é uma pasta.');
     return real;
+  };
+  /** Um item dentro das pastas liberadas; a própria pasta liberada não pode ser movida nem apagada. */
+  const allowedItem = async (p: string) => {
+    const real = await realInside(foldersNow(), p); if (!real) throw new Error('Não achei esse item nas pastas liberadas.');
+    const roots = await Promise.all(foldersNow().map((f) => fs.realpath(f).catch(() => ''))); if (roots.some((r) => r && isInside(real, r))) throw new Error('Essa é uma pasta principal e fica onde está.');
+    const why = blockedFolderReason(path.dirname(real)); if (why) throw new Error(why); return real;
   };
   return async (op: Operation, signal): Promise<Prepared> => {
     switch (op.op) {
@@ -113,6 +125,28 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
       }
       case 'web.search': return { plan: plan(`Pesquisar “${op.query}”`, 'Google, no seu navegador', 'Envia só o texto da pesquisa.'), run: async () => { await platform.openUrl(searchUrl(op.query)); return { text: `Pesquisa por “${op.query}” aberta no navegador.` }; } };
       case 'web.open': { const host = new URL(op.url).host; return { plan: plan(`Abrir ${host}`, op.url, 'Abre a página no seu navegador.'), run: async () => { await platform.openUrl(op.url); return { text: `${host} aberto no navegador.` }; } }; }
+      case 'window.close': return { plan: plan(describe(op, []), op.title, 'Pede para o programa fechar. Se houver algo sem salvar, ele pergunta.'), run: async () => { const t = await platform.closeWindows(op.title); if (!t.length) throw new Error(`Nenhuma janela aberta combina com “${op.title}”.`); return { text: `Pedi para fechar: ${t.join(', ')}.` }; } };
+      case 'window.state': return { plan: plan(describe(op, []), op.title, 'Muda o tamanho da janela.'), run: async () => { const t = await platform.showWindow(op.title, op.state); if (!t) throw new Error(`Nenhuma janela aberta combina com “${op.title}”.`); return { text: `Feito em “${t}”.` }; } };
+      case 'media': return { plan: plan(describe(op, []), 'Som do computador', 'O mesmo que a tecla do teclado.'), run: async () => { await platform.media(op.key, op.times); return { text: `${describe(op, [])}: feito.` }; } };
+      case 'power': return { plan: plan(describe(op, []), 'Este computador', op.action === 'shutdown' || op.action === 'restart' ? 'Começa em 30 segundos. Dá para cancelar até lá.' : 'Os programas continuam abertos.', [], op.action !== 'shutdown' && op.action !== 'restart'), run: async () => { await platform.power(op.action); return { text: op.action === 'shutdown' || op.action === 'restart' ? `O computador vai ${op.action === 'shutdown' ? 'desligar' : 'reiniciar'} em 30 segundos. Para desistir, peça para cancelar.` : 'Feito.' }; } };
+      case 'settings.open': return { plan: plan(describe(op, []), 'Configurações do Windows', 'Só abre a página.'), run: async () => { await platform.openSettings(op.page); return { text: 'Configurações do Windows abertas.' }; } };
+      case 'folder.open': { const dir = await allowedFolder(op.path); return { plan: plan(`Abrir a pasta ${path.basename(dir)}`, dir, 'Abre no Explorador de Arquivos.'), run: async () => { await platform.openFile(dir); return { text: `Pasta ${path.basename(dir)} aberta.` }; } }; }
+      case 'folder.create': {
+        const dir = await allowedFolder(op.folder), name = safeFileName(op.name); if (!name) throw new Error('Nome de pasta inválido. Evite \\ / : * ? " < > |.'); const to = path.join(dir, name);
+        return { plan: plan(`Criar a pasta ${name}`, to, 'Cria uma pasta vazia.'), run: async () => { try { await fs.mkdir(to); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`Já existe “${name}” nessa pasta.`); throw e; } return { text: `Pasta criada em ${to}` }; } };
+      }
+      case 'file.move': {
+        const from = await allowedItem(op.from), dir = await allowedFolder(op.folder), name = safeFileName(op.name, 200); if (!name) throw new Error('Nome inválido. Evite \\ / : * ? " < > |.'); const to = path.join(dir, name);
+        if (isInside(from, dir)) throw new Error('Uma pasta não cabe dentro dela mesma.');
+        const taken = async () => { if (await fs.lstat(to).then(() => true, () => false)) throw new Error(`Já existe “${name}” nessa pasta. Nada foi sobrescrito.`); };
+        // No Windows, trocar só maiúsculas aponta para o mesmo item e não sobrescreve nada.
+        const same = !op.copy && path.dirname(from) === dir && path.basename(from) !== name && path.basename(from).toLowerCase() === name.toLowerCase(); if (!same) await taken();
+        return { plan: plan(`${op.copy ? 'Copiar' : path.dirname(from) === dir ? 'Renomear' : 'Mover'} ${path.basename(from)}`, to, 'Nada é sobrescrito.', [{ from: path.basename(from), to, text: path.basename(from) }]), run: async () => {
+          if (!same) await taken(); if (op.copy) await fs.cp(from, to, { recursive: true, errorOnExist: true, force: false });
+          else try { await fs.rename(from, to); } catch (e) { const c = (e as NodeJS.ErrnoException).code; if (c === 'EBUSY' || c === 'EPERM' || c === 'EACCES') throw new Error(`“${path.basename(from)}” está em uso.`); if (c === 'EXDEV') throw new Error('O destino fica em outro disco. Copie para lá e depois mande o original para a Lixeira.'); throw e; }
+          return { text: `${op.copy ? 'Copiado' : 'Agora está'} em ${to}` }; } };
+      }
+      case 'file.trash': { const real = await allowedItem(op.path); return { plan: plan(`Mandar ${path.basename(real)} para a Lixeira`, real, 'Dá para restaurar pela Lixeira do Windows.'), run: async () => { await platform.trash(real); return { text: `${path.basename(real)} foi para a Lixeira.` }; } }; }
       case 'guard.start': return { plan: plan('Ficar de guarda', 'Mouse e teclado deste computador', 'Trava o mouse e o teclado até segunda ordem.'), run: async () => ({ text: await platform.startGuard() }) };
       case 'claude.open': return { plan: plan(CLAUDE[op.target], op.target === 'desktop' ? 'Claude Desktop' : 'https://claude.ai', 'Abre um programa seu. Nada é enviado.'), run: async () => ({ text: await platform.openClaude(op.target) }) };
     }
@@ -134,5 +168,14 @@ export function describe(op: Operation, apps: AppEntry[]): string {
     case 'guard.start': return 'Ficar de guarda';
     case 'web.search': return `Pesquisar “${op.query}”`;
     case 'web.open': return `Abrir ${new URL(op.url).host}`;
+    case 'window.close': return `Fechar ${op.title}`;
+    case 'window.state': return `${{ minimize: 'Minimizar', maximize: 'Maximizar', restore: 'Restaurar' }[op.state]} ${op.title}`;
+    case 'media': return { up: 'Aumentar o volume', down: 'Diminuir o volume', mute: 'Alternar o mudo', play: 'Tocar ou pausar', next: 'Próxima faixa', previous: 'Faixa anterior' }[op.key];
+    case 'power': return { lock: 'Bloquear o computador', sleep: 'Suspender o computador', shutdown: 'Desligar o computador', restart: 'Reiniciar o computador', cancel: 'Cancelar o desligamento' }[op.action];
+    case 'settings.open': return 'Abrir as configurações do Windows';
+    case 'folder.open': return `Abrir a pasta ${path.basename(op.path)}`;
+    case 'folder.create': return `Criar a pasta ${op.name}`;
+    case 'file.move': return `${op.copy ? 'Copiar' : 'Mover'} ${path.basename(op.from)}`;
+    case 'file.trash': return `Mandar ${path.basename(op.path)} para a Lixeira`;
   }
 }

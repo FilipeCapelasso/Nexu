@@ -33,7 +33,8 @@ export class TaskQueue {
   get(id: string) { return this.tasks.get(id)?.view ?? null; }
   wait(id: string) { return this.tasks.get(id)?.settled ?? null; }
 
-  submit(op: Operation, origin: Origin, title: string): TaskView {
+  /** `now`: não espera a tarefa anterior. Só para o que não mexe em arquivos, como ir para uma janela. */
+  submit(op: Operation, origin: Origin, title: string, now = false): TaskView {
     const d = decide(op, origin, { paused: this.deps.isPaused(), free: this.deps.isFree?.() ?? false });
     const view: TaskView = { id: randomUUID(), op: op.op, origin, title, status: 'queued', risk: d.risk, progress: null, plan: null, result: null, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null, undoId: null };
     const abort = new AbortController();
@@ -41,8 +42,8 @@ export class TaskQueue {
     this.tasks.set(view.id, entry);
     if (d.kind === 'deny') { this.finish(view, 'denied', null, d.reason); return view; }
     this.deps.onChange(view);
-    entry.settled = this.tail.then(() => this.process(entry, d.kind === 'ask'));
-    this.tail = entry.settled;
+    entry.settled = (now ? Promise.resolve() : this.tail).then(() => this.process(entry, d.kind === 'ask'));
+    if (!now) this.tail = entry.settled;
     this.trim();
     return view;
   }

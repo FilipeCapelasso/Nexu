@@ -43,7 +43,7 @@ test.describe('uso principal', () => {
     await expect.poll(async () => (await state(r.panel)).tasks[0].status).toBe('denied'); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
   });
   test('injeção: operação inventada é descartada e pasta não liberada falha sem pedir aprovação', async () => {
-    const before = (await state(r.panel)).tasks.length; await req(r.panel, 'chat.send', { text: `INJECAO PASTA=${r.box}`, mode: 'task' });
+    const before = (await state(r.panel)).tasks.length; await req(r.panel, 'chat.send', { text: `INJECAO PASTA=${r.box}`, mode: 'auto' });
     await expect.poll(async () => (await state(r.panel)).tasks.length).toBe(before + 1); await expect.poll(async () => (await state(r.panel)).tasks[0].status).toBe('failed');
     expect((await state(r.panel)).tasks[0].error).toMatch(/não está liberada/); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
   });
