@@ -78,8 +78,11 @@ test.describe('uso principal', () => {
   });
   test('tamanho muda dentro dos limites', async () => { await req(r.panel, 'settings.set', { avatarSize: 400 }); await expect.poll(async () => (await bounds(r.app)).height).toBe(600); expect((await req(r.panel, 'settings.set', { avatarSize: 9999 })).ok).toBe(false); await req(r.panel, 'settings.set', { avatarSize: 260 }); });
   test('janela que cai se recupera', async () => {
+    // A marca some com a janela antiga: sem ela, a resposta só pode ter vindo da janela nova.
+    await r.avatar.evaluate(() => { (window as any).antiga = true; });
     await r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('avatar'))!.webContents.forcefullyCrashRenderer());
-    await expect.poll(() => r.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => x.isAlwaysOnTop())!; return w.webContents.isCrashed() ? 'caiu' : w.webContents.executeJavaScript('document.documentElement.dataset.mode').catch(() => ''); }), { timeout: 15_000 }).toBe('3d');
+    // Uma pergunta feita no instante da queda nunca é respondida; por isso cada tentativa tem prazo próprio.
+    await expect.poll(() => r.app.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows().find((x) => x.isAlwaysOnTop())!.webContents; return c.isCrashed() ? 'caiu' : Promise.race([c.executeJavaScript('window.antiga ? "antiga" : String(document.documentElement.dataset.mode)').catch(() => 'sem resposta'), new Promise((ok) => setTimeout(ok, 1500, 'sem resposta'))]); }), { timeout: 15_000 }).toBe('3d');
   });
   test('log não tem texto da conversa nem segredos', async () => {
     await req(r.panel, 'chat.send', { text: 'minha senha: segredo123 e sk-ant-api03-XXXXXXXXXX', mode: 'talk' }); await expect.poll(async () => (await state(r.panel)).chatBusy).toBe(false);
