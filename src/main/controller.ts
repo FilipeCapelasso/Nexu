@@ -115,7 +115,7 @@ export class Controller {
   }
   private chatsFile: string;
 
-  dispose() { this.orders.halt('quit'); this.central.stop(true); this.timers.forEach(clearInterval); clearTimeout(this.pushTimer); clearTimeout(this.flashTimer); this.chatAbort?.abort(); this.line.close(); this.tabs?.stop(); this.desk?.stop(); this.queue.cancelAll(); this.voice.stop(); this.notices.stop(); this.updater.stop(); clearTimeout(this.doingTimer); if (this.blocker !== null) powerSaveBlocker.stop(this.blocker); this.log.info('Encerrado'); this.store.close(); }
+  dispose() { this.orders.halt('quit'); this.central.stop(); this.timers.forEach(clearInterval); clearTimeout(this.pushTimer); clearTimeout(this.flashTimer); this.chatAbort?.abort(); this.line.close(); this.tabs?.stop(); this.desk?.stop(); this.queue.cancelAll(); this.voice.stop(); this.notices.stop(); this.updater.stop(); clearTimeout(this.doingTimer); if (this.blocker !== null) powerSaveBlocker.stop(this.blocker); this.log.info('Encerrado'); this.store.close(); }
 
   private tick() {
     const online = !app.isPackaged && process.env.NEXUS_TEST_OFFLINE ? false : net.isOnline();

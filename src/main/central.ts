@@ -1,5 +1,5 @@
 /** Canal de ordens do celular: abre o Remote Control oficial em uma pasta própria e entrega a ele as ferramentas do Nexus. */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,11 +53,11 @@ export class Central {
   }
   /** Reabre com a janela visível, para ver o QR code ou responder a uma pergunta. */
   show() { this.d.set('centralProvada', ''); this.close(); this.fails = 0; this.status.phase = 'off'; void this.start(); }
-  private close(sync = false) {
+  private close() {
     const p = this.proc; this.proc = null; if (!p?.pid) return;
-    // Só o console que o Nexus abriu, com o Claude Code que está dentro dele.
+    // Só o console que o Nexus abriu, com o Claude Code que está dentro dele. Espera terminar: se o Nexus fechasse no meio, o console ficaria aberto sem dono.
     const args = ['/pid', String(p.pid), '/T', '/F']; if (process.platform !== 'win32') { p.kill(); return; }
-    const exe = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'); if (sync) spawnSync(exe, args, { windowsHide: true, stdio: 'ignore', timeout: 5000 }); else spawn(exe, args, { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
+    const exe = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'); spawnSync(exe, args, { windowsHide: true, stdio: 'ignore', timeout: 5000 });
   }
-  stop(sync = false) { this.wanted = false; this.run_++; clearTimeout(this.retry); this.close(sync); this.bridge?.stop(); this.bridge = null; this.put('off'); }
+  stop() { this.wanted = false; this.run_++; clearTimeout(this.retry); this.close(); this.bridge?.stop(); this.bridge = null; this.put('off'); }
 }
