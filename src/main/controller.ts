@@ -80,8 +80,8 @@ export class Controller {
       isFree: () => this.store.settings().freeMode, isFull: () => this.store.settings().fullControl,
       prepare: createPreparer({ store: this.store, pickedFiles: this.picked, free: () => (this.store.settings().freeMode ? { apps: this.installed, folders: this.folders } : { apps: [], folders: [] }), platform: {
         terminal: (command, minutes, signal) => runCommand(command, app.getPath('home'), minutes, signal),
-        launch: (target) => native.isAdmin() && !target.startsWith(START_APP) ? asUser(target) : new Promise((ok, no) => { const menu = target.startsWith(START_APP), exe = menu ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe') : target; const c = spawn(exe, menu ? [target] : [], { detached: true, stdio: 'ignore', shell: false, cwd: path.dirname(exe) }); c.once('error', (e) => no(new Error(`O Windows não abriu o programa (${(e as NodeJS.ErrnoException).code ?? e.message}).`))); c.once('spawn', () => { c.unref(); ok(); }); }),
-        openFile: async (p) => { if (native.isAdmin()) return asUser(p); const e = await shell.openPath(p); if (e) throw new Error(e); },
+        launch: (target) => this.lifted && !target.startsWith(START_APP) ? asUser(target) : new Promise((ok, no) => { const menu = target.startsWith(START_APP), exe = menu ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe') : target; const c = spawn(exe, menu ? [target] : [], { detached: true, stdio: 'ignore', shell: false, cwd: path.dirname(exe) }); c.once('error', (e) => no(new Error(`O Windows não abriu o programa (${(e as NodeJS.ErrnoException).code ?? e.message}).`))); c.once('spawn', () => { c.unref(); ok(); }); }),
+        openFile: async (p) => { if (this.lifted) return asUser(p); const e = await shell.openPath(p); if (e) throw new Error(e); },
         listWindows: async () => native.listWindows(), focusWindow: async (t) => native.focusWindow(t),
         openClaude: (t) => this.openClaude(t), openUrl: (u) => this.openUrl(u), startGuard: () => this.orders.guardHere(),
         closeWindows: async (t) => native.closeWindows(t), showWindow: async (t, s) => native.showWindow(t, s), media: async (k, n) => input.media(k, n), power: (a) => this.power(a),
@@ -136,6 +136,8 @@ export class Controller {
   }
   private allApps() { return this.store.settings().freeMode ? [...this.store.apps(), ...this.installed] : this.store.apps(); }
   private allFolders() { return this.store.settings().freeMode ? [...new Set([...this.store.folders(), ...this.folders])] : this.store.folders(); }
+  /** O que ele abre não pode herdar o administrador. Fora do aplicativo instalado, quem testa já roda com privilégio e isso não se aplica. */
+  private get lifted() { return app.isPackaged && native.isAdmin(); }
   private busyNow() { return this.chatAbort !== null || this.remote.running || this.approvals.size > 0 || this.voice.status().installing || this.queue.list().some((t) => !t.finishedAt); }
   /** Livre para passear: nada em andamento e ninguém falando com ele. */
   get isIdle() { return !this.paused && !this.booting && !this.doing && !this.hearing && !this.speaking && !this.flash && !this.chatAbort && !this.listening && !this.queue.list().some((t) => !t.finishedAt); }
@@ -201,7 +203,7 @@ export class Controller {
       detail: !file ? 'O Claude Code não está instalado.' : !p.version ? 'O Claude Code foi encontrado, mas não respondeu.' : p.loggedIn ? `Claude Code ${p.version}, conectado.` : `Claude Code ${p.version}, sem login.` };
     this.changed(); return this.claude;
   }
-  private async openUrl(u: string) { if (!/^https:\/\//.test(u)) throw new Error('Só abro endereços https.'); if (native.isAdmin()) return urlAsUser(this.dataDir, u); await shell.openExternal(u); }
+  private async openUrl(u: string) { if (!/^https:\/\//.test(u)) throw new Error('Só abro endereços https.'); if (this.lifted) return urlAsUser(this.dataDir, u); await shell.openExternal(u); }
   /** Volta para a aba do Claude que já está aberta; só cria uma nova se não achar nenhuma. */
   private async openClaude(t: 'tab' | 'chat' | 'code' | 'desktop'): Promise<string> {
     if (t === 'desktop') {

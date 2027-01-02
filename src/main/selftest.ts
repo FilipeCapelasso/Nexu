@@ -2,7 +2,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { grant } from './admin';
+import { asUser, grant, urlAsUser } from './admin';
 import * as native from './native';
 import { Tabs } from './tabs';
 import { openTabHelper, startApps } from './win';
@@ -25,6 +25,10 @@ export async function selfTest(res: { vad: string; voiceWorker: string; guardWor
   await check('atualizador', () => typeof (require('electron-updater') as typeof import('electron-updater')).autoUpdater.checkForUpdates);
   // Só na máquina de testes: deixa a tarefa criada, para provar a abertura e a atualização como administrador.
   if (process.argv.includes('--com-admin')) await check('administrador', async () => { await grant(dir, process.execPath, native.isAdmin()); return 'tarefa criada'; });
+  if (process.argv.includes('--com-admin')) await check('abrir pelo Explorador', async () => {
+    const until = async (app: RegExp) => { for (let i = 0; i < 60; i++) { const w = native.listWindows().find((x) => app.test(x.app)); if (w) return w.title; await new Promise((r) => setTimeout(r, 500)); } throw new Error(`não abriu ${app}`); };
+    const f = path.join(dir, 'com vírgula, e espaço.txt'); fs.writeFileSync(f, 'oi'); await asUser(f); const a = await until(/^notepad\.exe$/i); await urlAsUser(dir, 'https://example.com/a,b?c=1&d=2'); const b = await until(/^(msedge|chrome|firefox)\.exe$/i); fs.rmSync(f, { force: true }); return `${a}; ${b}`;
+  });
   if (process.argv.includes('--com-voz')) await check('voz', async () => {
     if (!voice.status().installed) { voice.install(); while (voice.status().installing) await new Promise((r) => setTimeout(r, 500)); if (!voice.status().installed) throw new Error(voice.status().error ?? 'não instalou'); }
     await voice.transcribe(16_000, new Float32Array(16_000)); voice.listen(true);
