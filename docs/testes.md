@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Versão 0.4.0, 01/01/2027. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
+Versão 0.5.0, 02/01/2027. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
@@ -14,17 +14,26 @@ Seu computador não participou de nenhum teste.
 
 | Bateria | Linux | Windows |
 |---|---|---|
-| Tipos (TypeScript) e unidade | 173 de 173 | 173 de 173 |
+| Tipos (TypeScript) e unidade | 181 de 181 | 181 de 181 |
 | Uso principal | 14 de 14 | 13 de 13 |
 | Falhas e recuperação | 4 de 4 | 4 de 4 |
 | Vida própria, conversas antigas, avisos, painel | 7 de 7 | 6 de 6 |
-| Ordens do celular, ações pela conversa e guarda | 8 de 8 | 9 de 9 |
+| Ordens do celular, ações pela conversa e guarda | 9 de 9 | 10 de 10 |
 | Menu Iniciar, abas do Claude, ações pela conversa, avisos pelo PowerShell | não se aplica | 4 de 4 |
-| Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
-| Voz: baixar, ouvir o chamado, pesquisar, pausar | 1 de 1, com voz sintética | não rodou |
+| Escala de tela 125 %, 150 % e 200 % | não repetida na 0.5 (3 de 3 na 0.4) | não rodou |
+| Voz: baixar, ouvir o chamado, pesquisar, pausar | não repetida na 0.5 (1 de 1 na 0.4, com voz sintética) | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
 
 Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
+
+## O que você pediu na 0.5
+
+| Pedido | Situação | Prova |
+|---|---|---|
+| Tudo automático, sem pedir permissão | passou com o simulador | Com o controle total ligado, as permissões da sessão do celular liberam todas as ferramentas do Nexus. O Claude Code oficial usou o terminal pela conversa, no Linux. **Falta ver no seu celular que nada pergunta** |
+| Administrador | passou no Windows, menos a pergunta | Aberto sem privilégio, o programa instalado passou a vez para a tarefa, voltou como administrador, se atualizou e continuou administrador. Desinstalar apagou a tarefa. **A janela em que o Windows pergunta Sim ou Não não existe na máquina de testes** |
+| Sem a janela preta | passou com o simulador | O canal conectou em um console escondido, e nenhuma janela apareceu na lista do Windows. **Falta com o Remote Control de verdade** |
+| Terminal | passou no Windows | Comando com acento e código de saída, pelo celular e pela conversa; interromper encerra na hora. Com o controle total desligado, é recusado |
 
 ## O que você pediu na 0.4
 
@@ -94,7 +103,9 @@ Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conve
 ## Ainda sem prova
 
 - Ações pela conversa com o Claude de verdade controlando o Windows.
-- Ordens com o seu celular, do começo ao fim.
+- O controle total no seu computador: a pergunta do Windows, o canal escondido e uma ordem do celular sem *Permitir*. As ordens comuns você já confirmou que funcionam.
+- Abrir o Nexus pelo atalho quando ele já está rodando como administrador. Talvez o painel não venha para a frente; clique no rosto.
+- Atualizar sozinho um Claude Code antigo.
 - Guarda com mouse e teclado físicos, e em tela de toque.
 - Leitura em voz alta com as vozes do Windows.
 - Mais de um monitor, com escalas diferentes.
@@ -102,7 +113,7 @@ Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conve
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Confira em Ajustes se a versão é a 0.4.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
+1. Confira em Ajustes se a versão é a 0.5.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
 2. Diga "Parceiro, pesquise motos usadas".
 3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
 4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.
