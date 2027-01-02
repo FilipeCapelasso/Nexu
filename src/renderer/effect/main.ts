@@ -60,7 +60,9 @@ async function play(go: Go) {
   let video: HTMLVideoElement | null = null;
   if (go.source) { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: go.source, maxWidth: go.width, maxHeight: go.height, minWidth: go.width, minHeight: go.height, maxFrameRate: 60 } } } as unknown as MediaStreamConstraints); video = document.createElement('video'); video.muted = true; video.srcObject = s; await video.play(); }
   const paint = painter(go); if (!paint) throw new Error('A placa de vídeo não desenhou o efeito.'); const drops = go.kind === 'matrix' ? rain(go) : null; let first = true;
-  const loop = () => { paint((performance.now() - t0) / 1000, video); drops?.(); if (first) { first = false; nexusStudio.tell({ type: 'ready' }); } if (go.kind !== 'freeze') requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  // A tela termina de derreter perto do fim do tempo, em até 30 s, para não sobrar só preto.
+  const pace = go.kind === 'melt' ? Math.min(1.6, Math.max(0.2, 5.5 / go.seconds)) * (0.98 / (0.35 + go.strength * 0.09)) ** 0.5 : 1;
+  const loop = () => { paint(((performance.now() - t0) / 1000) * pace, video); drops?.(); if (first) { first = false; nexusStudio.tell({ type: 'ready' }); } if (go.kind !== 'freeze') requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 }
 nexusStudio.onOrder((go) => void play(go).catch((e: unknown) => nexusStudio.tell({ type: 'failed', error: e instanceof Error ? e.message : String(e) })));
 nexusStudio.tell({ type: 'loaded' });

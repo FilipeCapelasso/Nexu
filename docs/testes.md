@@ -14,28 +14,38 @@ Seu computador não participou de nenhum teste.
 
 | Bateria | Linux | Windows |
 |---|---|---|
-| Tipos (TypeScript) e unidade | 181 de 181 | 181 de 181 |
-| Uso principal | 14 de 14 | 13 de 13 |
+| Tipos (TypeScript) e unidade | 117 de 117 | 117 de 117 |
+| Uso principal | 12 de 12 | 11 de 11 |
 | Falhas e recuperação | 4 de 4 | 4 de 4 |
-| Vida própria, conversas antigas, avisos, painel | 7 de 7 | 6 de 6 |
-| Ordens do celular, ações pela conversa e guarda | 9 de 9 | 10 de 10 |
-| Menu Iniciar, abas do Claude, ações pela conversa, avisos pelo PowerShell | não se aplica | 4 de 4 |
-| Escala de tela 125 %, 150 % e 200 % | não repetida na 0.5 (3 de 3 na 0.4) | não rodou |
-| Voz: baixar, ouvir o chamado, pesquisar, pausar | não repetida na 0.5 (1 de 1 na 0.4, com voz sintética) | não rodou |
+| Vida própria, avisos, painel | 6 de 6 | 5 de 5 |
+| Ordens do celular, controle total e guarda | 9 de 9 | 10 de 10 |
+| Captura, gravação, efeitos e travas | 14 de 14, sem placa de som | 16 de 16, com placa de som virtual |
+| Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
+| Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
 
-Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
+Há menos testes de unidade que antes porque a conversa e a voz saíram. Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
 
 ## O que você pediu na 0.5
 
 | Pedido | Situação | Prova |
 |---|---|---|
-| Tudo automático, sem pedir permissão | passou com o simulador | Com o controle total ligado, as permissões da sessão do celular liberam todas as ferramentas do Nexus. O Claude Code oficial usou o terminal pela conversa, no Linux. **Falta ver no seu celular que nada pergunta** |
+| Tudo automático, sem pedir permissão | passou com o simulador | Com o controle total ligado, as permissões da sessão do celular liberam todas as ferramentas do Nexus. O Claude Code oficial usou o terminal, no Linux. **Falta ver no seu celular que nada pergunta** |
 | Administrador | passou no Windows, menos a pergunta | Aberto sem privilégio, o programa instalado passou a vez para a tarefa, voltou como administrador, se atualizou e continuou administrador. Desinstalar apagou a tarefa. **A janela em que o Windows pergunta Sim ou Não não existe na máquina de testes** |
 | Sem a janela preta | passou com o simulador | O canal conectou em um console escondido, e nenhuma janela apareceu na lista do Windows. **Falta com o Remote Control de verdade** |
-| Terminal | passou no Windows | Comando com acento e código de saída, pelo celular e pela conversa; interromper encerra na hora. Com o controle total desligado, é recusado |
+| Terminal | passou no Windows | Comando com acento e código de saída; interromper encerra na hora. Com o controle total desligado, é recusado |
+| Liberdade de ações e movimentos | passou no Windows | Leu arquivos fora das pastas liberadas e fez 7 passos seguidos no Bloco de Notas em 1,7 s, com atalhos, sem pedir antes |
+| Captura de tela | passou no Windows | PNG do tamanho exato da tela |
+| Gravar a tela | passou no Windows | MP4 em H.264, do tamanho exato da tela, aberto de novo e lido até o fim. No Linux, a 1600 por 1000, saíram 58 quadros por segundo. **Falta a fluidez no seu computador** |
+| Gravar o som | passou no Windows, com placa de som virtual | Um tom de 440 Hz tocado no computador foi reconhecido no arquivo, em estéreo de 48 kHz, também com o microfone junto. **Falta com as suas caixas e o seu microfone** |
+| Glitch, computador travado e os outros 6 efeitos | passou no Windows | Cada um cobriu a tela toda e saiu quando mandado. O *travado* difere pouco da tela real (5 em 255) |
+| Bloqueios | passou no Windows | Com a trava, o cursor não se moveu. Soltou no prazo e com Ctrl+Alt+Espaço |
+| Tirar a Conversa e a voz | passou | Painel com cinco abas; pedidos antigos são recusados e o microfone não abre |
+| Tudo isso pedido ao Claude | passou no Linux | O Claude Code oficial gravou a tela, mostrou um glitch, moveu o rosto e parou a gravação a partir de uma frase só |
 
 ## O que você pediu na 0.4
+
+A conversa e a voz, citadas aqui e na 0.2, saíram na 0.5.
 
 | Pedido | Situação | Prova |
 |---|---|---|
@@ -75,7 +85,7 @@ A guarda falhava às vezes com o computador muito ocupado: com o processador che
 
 A 0.2.0 saiu com um defeito: uma regra que diminui o instalador descartava parte do `koffi`, o módulo que conversa com as janelas do Windows. Voltar para a aba do Claude e trocar de janela falhavam no aplicativo instalado. As baterias não viram porque testam o código antes de empacotar. A mesma regra já existia na 0.1.0.
 
-Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de cada publicação: janelas, menu Iniciar, abas, atualizador, guarda, foto da tela e voz (baixar, transcrever e ligar a escuta). Se um item falhar, a versão não é publicada.
+Desde a 0.2.1 o aplicativo **instalado** roda um autoteste no Windows antes de cada publicação: janelas, menu Iniciar, abas, atualizador, guarda, captura, gravação e efeito de tela. Se um item falhar, a versão não é publicada.
 
 ## Consumo
 
@@ -102,21 +112,20 @@ Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conve
 
 ## Ainda sem prova
 
-- Ações pela conversa com o Claude de verdade controlando o Windows.
 - O controle total no seu computador: a pergunta do Windows, o canal escondido e uma ordem do celular sem *Permitir*. As ordens comuns você já confirmou que funcionam.
 - Abrir o Nexus pelo atalho quando ele já está rodando como administrador. Talvez o painel não venha para a frente; clique no rosto.
 - Atualizar sozinho um Claude Code antigo.
 - Guarda com mouse e teclado físicos, e em tela de toque.
-- Leitura em voz alta com as vozes do Windows.
+- Avisos lidos em voz alta com as vozes do Windows.
 - Mais de um monitor, com escalas diferentes.
 - Título das abas do `claude.ai/code` quando você está conectado.
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Confira em Ajustes se a versão é a 0.5.0. Na aba Celular, ative as ordens e mande do celular: “fica de olho no computador”. Mexa no mouse, digite algo e depois mande “pode liberar”.
-2. Diga "Parceiro, pesquise motos usadas".
-3. Abra o Claude no navegador, vá para outra aba e peça "abrir o Claude". Ele deve voltar para a aba que já existe.
-4. Peça algo ao Claude Code que precise de permissão e troque de janela. Deve chegar um aviso.
-5. Escreva na conversa: “abre o Bloco de Notas e escreve um recado”. Depois, “abaixa o volume”.
-6. Fique 20 segundos sem mexer no computador: ele faz cara de tédio e sai para passear.
-7. Bloqueie com Win+L e diga "Parceiro". Ele não deve responder.
+1. Confira em Ajustes se a versão é a 0.5.0.
+2. Em Ferramentas, *Ligar controle total*. O Windows pergunta se você permite: responda *Sim*. O Nexus reabre sozinho.
+3. Com uma música tocando, mande do celular: “grava a tela com o som por 1 minuto”. Veja a marca vermelha no rosto e depois abra o vídeo em Vídeos, pasta Nexus.
+4. Mande “simula um glitch por 10 segundos” e depois “faz o computador travar”. Aperte Ctrl+Alt+Espaço para sair.
+5. Mande “trava o mouse por 1 minuto” e tente mexer.
+6. Mande “abre o Bloco de Notas e escreve um recado”. O celular não deve pedir *Permitir*.
+7. Mande “fica de olho no computador”, mexa no mouse e depois mande “pode liberar”.
