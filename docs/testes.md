@@ -19,7 +19,7 @@ Seu computador não participou de nenhum teste.
 | Falhas e recuperação | 4 de 4 | 4 de 4 |
 | Vida própria, avisos, painel | 6 de 6 | 5 de 5 |
 | Ordens do celular, controle total e guarda | 9 de 9 | 10 de 10 |
-| Captura, gravação, efeitos e travas | 14 de 14, sem placa de som | 16 de 16, com placa de som virtual |
+| Captura, gravação, efeitos e travas | 14 de 14, sem placa de som | 17 de 17, com placa de som virtual |
 | Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
 | Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
@@ -37,7 +37,7 @@ Há menos testes de unidade que antes porque a conversa e a voz saíram. Nas dua
 | Liberdade de ações e movimentos | passou no Windows | Leu arquivos fora das pastas liberadas e fez 7 passos seguidos no Bloco de Notas em 1,7 s, com atalhos, sem pedir antes |
 | Captura de tela | passou no Windows | PNG do tamanho exato da tela |
 | Gravar a tela | passou no Windows | MP4 em H.264, do tamanho exato da tela, aberto de novo e lido até o fim. No Linux, a 1600 por 1000, saíram 58 quadros por segundo. **Falta a fluidez no seu computador** |
-| Gravar o som | passou no Windows, com placa de som virtual | Um tom de 440 Hz tocado no computador foi reconhecido no arquivo, em estéreo de 48 kHz, também com o microfone junto. A primeira versão deixava estalos em 3 de 4 gravações com a máquina ocupada; corrigida, 4 de 4 saíram limpas. **Falta com as suas caixas e o seu microfone** |
+| Gravar o som | passou no Windows, com placa de som virtual | Um tom de 440 Hz tocado no computador foi reconhecido no arquivo, em estéreo de 48 kHz, também com o microfone junto. A primeira versão deixava estalos em 3 de 4 gravações com a máquina ocupada; corrigida, o computador, o microfone e os dois juntos saíram sem nenhum. **Falta com as suas caixas e o seu microfone** |
 | Glitch, computador travado e os outros 6 efeitos | passou no Windows | Cada um cobriu a tela toda e saiu quando mandado. O *travado* difere pouco da tela real (5 em 255) |
 | Bloqueios | passou no Windows | Com a trava, o cursor não se moveu. Soltou no prazo e com Ctrl+Alt+Espaço |
 | Tirar a Conversa e a voz | passou | Painel com cinco abas; pedidos antigos são recusados e o microfone não abre |
