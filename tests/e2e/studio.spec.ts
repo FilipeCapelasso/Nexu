@@ -35,9 +35,11 @@ test.describe('tela, som e efeitos', () => {
     await r.panel.waitForTimeout(4000); if (process.env.NEXUS_FOTOS) await r.avatar.screenshot({ path: path.join(process.env.NEXUS_FOTOS, 'gravando.png') }); const s = await run({ op: 'record.stop' }); expect(s.status).toBe('done'); await expect(r.avatar.locator('#rec')).toBeHidden(); expect((await studio()).recording).toBeNull();
     const [f] = made('videos', /\.(mp4|webm)$/), v = await play(f!), d = await size(); console.log(path.extname(f!), fs.statSync(f!).size, 'bytes', v); expect([v.w, v.h]).toEqual([d.w, d.h]); expect(v.d).toBeGreaterThan(3); expect(v.at).toBeGreaterThan(2.5); expect(v.light).toBeGreaterThan(20); if (process.env.NEXUS_FOTOS) fs.copyFileSync(f!, path.join(process.env.NEXUS_FOTOS, 'gravacao' + path.extname(f!)));
   });
-  for (const sound of ['pc', 'both'] as const) test(`grava o som de verdade: ${sound}`, async () => {
+  for (const sound of ['pc', 'mic', 'both'] as const) test(`grava o som de verdade: ${sound}`, async () => {
     await tone(true); const x = await run({ op: 'record.start', what: 'audio', sound, minutes: 1, monitor: 1, face: false }); if (x.status !== 'done') await tone(false); test.skip(x.status !== 'done', 'esta máquina não tem saída de som: ' + x.error);
-    await r.panel.waitForTimeout(3000); await run({ op: 'record.stop' }); await tone(false); const f = made('music', /\.(m4a|webm)$/).at(-1)!, h = await hear(f); console.log(path.extname(f), fs.statSync(f).size, h); expect(h.s).toBeGreaterThan(2); expect(h.rate).toBe(48_000); expect(h.channels).toBe(2); expect(h.rms).toBeGreaterThan(0.01); expect(h.n).toBeGreaterThan(40); expect(h.bad).toBeLessThanOrEqual(1);
+    await r.panel.waitForTimeout(3000); await run({ op: 'record.stop' }); await tone(false); const f = made('music', /\.(m4a|webm)$/).at(-1)!, h = await hear(f); console.log(path.extname(f), fs.statSync(f).size, h); expect(h.s).toBeGreaterThan(2); expect(h.rate).toBe(48_000); expect(h.channels).toBe(2); expect(h.n).toBeGreaterThan(40);
+    // Com os dois, o mesmo tom chega por dois caminhos e pode se anular: a pureza é medida em cada um.
+    if (sound === 'both') { expect(x.result).not.toContain('Atenção'); return; } expect(h.rms).toBeGreaterThan(0.01); expect(h.bad).toBeLessThanOrEqual(1);
   });
   test('o prazo encerra a gravação; sair do Nexus também salva', async () => {
     test.setTimeout(60_000); const n = made('videos', /./).length; await run({ op: 'record.start', what: 'screen', sound: 'none', minutes: 0.05, monitor: 1, face: true }); await expect.poll(async () => (await studio()).recording, { timeout: 15_000 }).toBeNull(); expect(made('videos', /./)).toHaveLength(n + 1); expect((await run({ op: 'record.stop' })).result).toContain('Gravação salva');
