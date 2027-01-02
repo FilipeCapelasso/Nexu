@@ -19,7 +19,7 @@ beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(TMP, 'nexus-')); box = path.join(dir, 'caixa'); outside = path.join(dir, 'fora');
   await fs.mkdir(box); await fs.mkdir(outside);
   store = new Store(path.join(dir, 'n.db')); store.addFolder(box);
-  platform = { launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), startGuard: vi.fn(async () => 'ok'), openUrl: vi.fn(async () => {}), openClaude: vi.fn(async () => 'ok'), closeWindows: vi.fn(async (t) => (t === 'Bloco' ? ['Bloco'] : [])), showWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), media: vi.fn(async () => {}), power: vi.fn(async () => {}), openSettings: vi.fn(async () => {}), trash: vi.fn(async () => {}) };
+  platform = { launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), startGuard: vi.fn(async () => 'ok'), openUrl: vi.fn(async () => {}), openClaude: vi.fn(async () => 'ok'), closeWindows: vi.fn(async (t) => (t === 'Bloco' ? ['Bloco'] : [])), showWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), media: vi.fn(async () => {}), power: vi.fn(async () => {}), openSettings: vi.fn(async () => {}), terminal: vi.fn(async () => ({ code: 0, out: 'oi' })), trash: vi.fn(async () => {}) };
   picked = new Set(); paused = false; seen = []; answer = async () => true; approve = vi.fn((t, s) => answer(t, s));
 });
 afterEach(async () => { store.close(); await fs.rm(dir, { recursive: true, force: true }); });

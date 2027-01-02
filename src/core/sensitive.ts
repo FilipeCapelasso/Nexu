@@ -9,5 +9,6 @@ const COMMAND = /^(cmd|powershell|pwsh|powershell_ise|windowsterminal|wt|conhost
 export interface Win { title: string; app: string; min?: boolean }
 export const isPrivate = (w: Win) => !w.min && (BANK.test(fold(w.title)) || SECRET.test(fold(w.title)) || SECRET_APP.test(w.app));
 export const isCommand = (w: Win) => COMMAND.test(w.app) || /^(executar|run)$/i.test(w.title.trim());
-export function lookProblem(all: Win[]): string | null { return all.some(isPrivate) ? 'Há uma janela de banco, de pagamento ou de senhas na tela. Não olho nem mexo enquanto ela não for fechada ou minimizada.' : null; }
-export function touchProblem(front: Win | null, all: Win[]): string | null { return lookProblem(all) ?? (front && isCommand(front) ? 'A janela da frente é um terminal ou uma ferramenta do sistema. Nela eu não digito nem clico a distância.' : null); }
+export function lookProblem(all: Win[], r: Reach = {}): string | null { return !(r.full && r.everything) && all.some(isPrivate) ? 'Há uma janela de banco, de pagamento ou de senhas na tela. Não olho nem mexo enquanto ela não for fechada ou minimizada.' : null; }
+export interface Reach { /** Controle total: terminais e ferramentas do sistema também valem. */ full?: boolean; /** E janelas de banco e de senhas. */ everything?: boolean }
+export function touchProblem(front: Win | null, all: Win[], r: Reach = {}): string | null { return lookProblem(all, r) ?? (!r.full && front && isCommand(front) ? 'A janela da frente é um terminal ou uma ferramenta do sistema. Nela eu não digito nem clico a distância.' : null); }

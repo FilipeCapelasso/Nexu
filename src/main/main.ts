@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Controller } from './controller';
 import { LifeEngine } from './life';
-import { userBusy } from './native';
+import { FLAG, asUser, runTask, shouldHandOff } from './admin';
+import { isAdmin, userBusy } from './native';
 import { selfTest, wanted } from './selftest';
 import type { Pushed } from '../shared/contract';
 
@@ -14,7 +15,11 @@ if (process.env.NEXUS_DATA_DIR && !app.isPackaged) app.setPath('userData', proce
 app.setAppUserModelId('pessoal.claude.nexus');
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([{ scheme: 'nexus', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-if (!app.requestSingleInstanceLock()) app.exit(0);
+const first = app.requestSingleInstanceLock(); if (!first) app.exit(0);
+/** Com o controle total ligado, quem abre é a tarefa do Windows, como administrador. Este processo passa a vez e sai. */
+const passed = first && app.isPackaged && process.platform === 'win32' && shouldHandOff(app.getPath('userData'), process.execPath, process.argv, isAdmin) && (app.releaseSingleInstanceLock(), runTask());
+if (passed) app.exit(0);
+let reopen: 'admin' | 'comum' | null = null;
 
 let avatar: BrowserWindow | null = null, panel: BrowserWindow | null = null, tray: Tray | null = null, ctl: Controller, quitting = false;
 const ORIGIN = 'nexus://app';
@@ -47,8 +52,8 @@ function createNotice() {
 const STOP = 'Control+Alt+Space'; let deskWasOpen = false;
 const stage = {
   desk(on: boolean) {
-    if (on) { deskWasOpen = panel?.isVisible() ?? false; panel?.hide(); if (!globalShortcut.register(STOP, () => ctl.stopChat())) ctl.log.warn('O atalho de interromper já é de outro programa'); }
-    else { globalShortcut.unregister(STOP); if (deskWasOpen && !ctl.orders.guard.on) panel?.showInactive(); deskWasOpen = false; }
+    if (on) { deskWasOpen = panel?.isVisible() ?? false; panel?.hide(); if (!globalShortcut.isRegistered(STOP) && !globalShortcut.register(STOP, () => ctl.stopChat())) ctl.log.warn('O atalho de interromper já é de outro programa'); }
+    else { syncStop(); if (deskWasOpen && !ctl.orders.guard.on) panel?.showInactive(); deskWasOpen = false; }
   },
   guard(on: boolean) {
     if (on && !notice) createNotice(); if (on) panel?.hide(); if (!on) { notice?.destroy(); notice = null; }
@@ -127,7 +132,10 @@ function menu() {
 let trayMark = '';
 /** O estado muda várias vezes por segundo durante uma tarefa; o menu só é refeito quando algo nele muda. */
 function rebuildTray() { if (!tray) return; const mark = [ctl.isPaused, ctl.orders.guard.on, ctl.voice.wake.on, avatar?.isVisible()].join(); if (mark === trayMark) return; trayMark = mark; tray.setContextMenu(menu()); tray.setToolTip(ctl.isPaused ? 'Claude Nexus (pausado)' : 'Claude Nexus'); }
+/** No controle total há sempre um jeito de parar, mesmo quando quem manda é o celular. */
+function syncStop() { const full = ctl.store.settings().fullControl; if (!full) globalShortcut.unregister(STOP); else if (!globalShortcut.isRegistered(STOP) && !globalShortcut.register(STOP, () => ctl.stopChat())) ctl.log.warn('O atalho de interromper já é de outro programa'); }
 function settingsChanged() {
+  syncStop();
   const s = ctl.store.settings(); nativeTheme.themeSource = s.theme;
   if (!avatar) return;
   avatar.setAlwaysOnTop(s.alwaysOnTop); const b = avatar.getBounds(), n = dims(s.avatarSize);
@@ -183,7 +191,10 @@ app.on('web-contents-created', (_e, c) => { c.setWindowOpenHandler(() => ({ acti
 app.on('second-instance', () => { if (avatar && !avatar.isVisible()) toggleAvatar(); openPanel(); });
 app.on('window-all-closed', () => { /* continua na bandeja */ });
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => { life?.dispose(); stopDrag(); ctl?.dispose(); });
+app.on('will-quit', () => {
+  life?.dispose(); stopDrag(); ctl?.dispose(); if (!reopen) return; app.releaseSingleInstanceLock();
+  if (reopen === 'comum') void asUser(process.execPath); else if (!runTask()) app.relaunch({ args: [FLAG] });
+});
 
 void app.whenReady().then(() => {
   serve(); Menu.setApplicationMenu(null);
@@ -193,12 +204,12 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(micOk(wc, perm, (d as { mediaTypes?: string[] }).mediaTypes)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, _o, d) => micOk(wc, perm, d.mediaType ? [d.mediaType] : []));
   const res = { vad: app.isPackaged ? path.join(resources, 'voz', 'silero_vad.onnx') : path.join(resources, 'assets', 'voz', 'silero_vad.onnx'), voiceWorker: path.join(dist, 'main', 'voice-worker.cjs'), guardWorker: path.join(dist, 'main', 'guard-worker.cjs') };
-  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, stage, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), res);
+  ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, stage, relaunch: (up) => { reopen = up ? 'admin' : 'comum'; app.quit(); }, wake: () => { if (avatar && !avatar.isVisible()) return; life.attend(); } }, app.getPath('userData'), res);
   // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.
   if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
   nativeTheme.themeSource = ctl.store.settings().theme;
   ipcMain.handle('nexus:request', (e, name, input) => ctl.handle(e, name, input));
-  wireAvatar(); createAvatar(); createPanel(); gazeLoop();
+  syncStop(); wireAvatar(); createAvatar(); createPanel(); gazeLoop();
   const still = () => ctl.store.settings().motion === 'reduced' || (ctl.store.settings().motion === 'system' && systemPreferences.getAnimationSettings().prefersReducedMotion);
   life = new LifeEngine({ window: () => avatar, size: () => dims(ctl.store.settings().avatarSize), home: () => home, idle: () => (!app.isPackaged && process.env.NEXUS_TEST_IDLE ? Number(fs.readFileSync(process.env.NEXUS_TEST_IDLE, 'utf8')) : powerMonitor.getSystemIdleTime()),
     allowed: () => ctl.store.settings().livingMode && !ctl.store.settings().economy && !ctl.isPaused && !drag && !userBusy(), occupied: () => !ctl.isIdle, canFly: () => !still(), send: (l) => avatar?.webContents.send('nexus:life', l) });

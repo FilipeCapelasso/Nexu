@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.5.0",
+    "itens": [
+      "Controle total, em Ferramentas: ligado, o Nexus faz o que você pedir pelo celular ou pela conversa sem pedir permissão",
+      "Com o controle total ele usa o terminal e roda como administrador. O Windows pergunta uma vez só, na hora de ligar",
+      "O canal do celular funciona escondido: depois da primeira conexão, a janela preta não aparece mais",
+      "Se o Claude Code estiver antigo demais para o celular, o Nexus atualiza sozinho",
+      "Ctrl+Alt+Espaço interrompe também o que foi mandado pelo celular, e cada comando fica no Histórico"
+    ]
+  },
+  {
     "versao": "0.4.0",
     "itens": [
       "Cara nova: só o rosto, em 3D, de titânio polido com energia vermelha, e com expressões de raiva, tédio, animado, trabalhando e neutro",

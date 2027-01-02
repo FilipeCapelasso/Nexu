@@ -50,6 +50,8 @@ export const OperationSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('file.move'), from: absPath, folder: absPath, name: z.string().min(1).max(200), copy: z.boolean() }),
   /** Vai para a Lixeira do Windows, de onde dá para restaurar. */
   z.strictObject({ op: z.literal('file.trash'), path: absPath }),
+  /** Só existe com o controle total ligado. */
+  z.strictObject({ op: z.literal('terminal'), command: z.string().trim().min(1).max(8000), minutes: z.number().min(0.05).max(30) }),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
 export type OpName = Operation['op'];
@@ -77,12 +79,16 @@ export const SettingsSchema = z.strictObject({
   remoteOrders: z.boolean(),
   /** Deixar o celular pedir o mouse, o teclado e a imagem da tela. */
   remoteHands: z.boolean(),
+  /** Controle total: terminal e nenhum pedido de permissão. Só muda por full.set. */
+  fullControl: z.boolean(),
+  /** No controle total, agir também com janelas de banco e de senhas à vista. */
+  fullPrivate: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   clickAction: 'panel', alwaysOnTop: true, autoStart: false, economy: false, motion: 'system', avatarSize: 260,
   memoryEnabled: false, contextEnabled: false, speakReplies: false, notifications: true, keepAwakeRemote: false, theme: 'system',
-  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true, remoteOrders: false, remoteHands: true,
+  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true, remoteOrders: false, remoteHands: true, fullControl: false, fullPrivate: false,
 };
 
 export type Risk = 'low' | 'medium' | 'high';
@@ -105,7 +111,7 @@ export interface ClaudeStatus {
 }
 export interface RemoteStatus { running: boolean; folder: string | null; startedAt: number | null; note: string }
 /** Canal de ordens do celular. waiting: o console abriu e ainda falta a pessoa responder a algo nele. */
-export interface CentralStatus { phase: 'off' | 'starting' | 'waiting' | 'ready' | 'error'; note: string; folder: string; lastOrder: number | null }
+export interface CentralStatus { phase: 'off' | 'starting' | 'waiting' | 'ready' | 'error'; note: string; folder: string; lastOrder: number | null; /** O canal roda sem janela. */ hidden: boolean }
 export interface GuardStatus { on: boolean; /** Segundos até começar, quando pedida neste computador. */ countdown: number; since: number | null; by: 'phone' | 'here'; keys: number; mouse: number }
 export interface VoiceStatus { installed: boolean; installing: boolean; progress: number; error: string | null; sizeMb: number }
 export interface WakeStatus { on: boolean; hearing: boolean; error: string | null }
@@ -117,7 +123,7 @@ export interface AppState {
   version: string; avatar: AvatarState; avatarDetail: string; paused: boolean; pauseReason: 'user' | 'lock' | null; online: boolean;
   settings: Settings; tasks: TaskView[]; apps: AppEntry[]; folders: string[]; routines: Routine[];
   claude: ClaudeStatus; remote: RemoteStatus; central: CentralStatus; guard: GuardStatus; /** Até quando o celular está usando o mouse e o teclado. */ control: number | null; voice: VoiceStatus; context: string | null; platform: string; chatBusy: boolean;
-  activity: Activity; activityText: string; wake: WakeStatus; update: UpdateStatus; alerts: Alert[]; current: Current | null; known: { code: number; chat: number }; setupDone: boolean; ownFolders: string[];
+  activity: Activity; activityText: string; wake: WakeStatus; update: UpdateStatus; alerts: Alert[]; current: Current | null; known: { code: number; chat: number }; setupDone: boolean; ownFolders: string[]; /** Rodando como administrador. */ admin: boolean;
 }
 
 /** canal -> esquema da entrada. Canal fora desta tabela não existe. */
@@ -131,7 +137,8 @@ export const REQUESTS = {
   'chat.reset': z.undefined(),
   'history.list': z.undefined(),
   'history.clear': z.undefined(),
-  'settings.set': SettingsSchema.partial(),
+  'settings.set': SettingsSchema.omit({ fullControl: true }).partial(),
+  'full.set': z.boolean(),
   'folder.add': z.undefined(),
   'folder.remove': absPath,
   'app.add': z.undefined(),

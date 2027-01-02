@@ -6,7 +6,7 @@ import { answer, isSlow, type Hands } from '../core/tools';
 const same = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 export class Bridge {
   private server: http.Server | null = null; port = 0;
-  constructor(private d: { token: string; version: string; hands: Hands; /** Sem ele, oferece todas. */ only?: ReadonlySet<string>; seen: (method: string, tool?: string) => void; warn: (s: string) => void }) {}
+  constructor(private d: { token: string; version: string; hands: Hands; /** O que oferecer agora; sem ele, tudo. */ only?: () => ReadonlySet<string>; seen: (method: string, tool?: string) => void; warn: (s: string) => void }) {}
   get url() { return `http://127.0.0.1:${this.port}/mcp`; }
   /** Tenta a porta de sempre; se outro programa a ocupou, pega uma livre. */
   async start(preferred: number) { for (const p of preferred ? [preferred, 0] : [0]) { try { await this.listen(p); return; } catch (e) { if (p === 0) throw e; } } }
@@ -27,12 +27,13 @@ export class Bridge {
     let m: any; try { m = JSON.parse(body); } catch { return no(400); }
     this.d.seen(String(m?.method ?? ''), typeof m?.params?.name === 'string' ? m.params.name : undefined);
     const gone = new AbortController(); r.on('close', () => { if (!r.writableEnded) gone.abort(); });
-    if (isSlow(m) && !this.d.only) {
+    const only = this.d.only?.();
+    if (isSlow(m)) {
       // Resposta que pode demorar minutos: a conexão fica viva com comentários até ela sair.
-      r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(': de guarda\n\n'); const beat = setInterval(() => r.write(': de guarda\n\n'), 10_000);
-      try { const a = await answer(m, this.d.hands, this.d.version, gone.signal); if (!gone.signal.aborted) r.end(`event: message\ndata: ${JSON.stringify(a)}\n\n`); } finally { clearInterval(beat); } return;
+      r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(': em andamento\n\n'); const beat = setInterval(() => r.write(': em andamento\n\n'), 10_000);
+      try { const a = await answer(m, this.d.hands, this.d.version, gone.signal, only); if (!gone.signal.aborted) r.end(`event: message\ndata: ${JSON.stringify(a)}\n\n`); } finally { clearInterval(beat); } return;
     }
-    const a = await answer(m, this.d.hands, this.d.version, gone.signal, this.d.only); if (gone.signal.aborted) return;
+    const a = await answer(m, this.d.hands, this.d.version, gone.signal, only); if (gone.signal.aborted) return;
     if (!a) { r.writeHead(202); r.end(); return; } r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); r.end(JSON.stringify(a));
   }
 }

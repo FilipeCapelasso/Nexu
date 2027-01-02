@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { WindowInfo } from '../core/ops';
 import { fold } from '../core/text';
 
-interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[]; focus(h: unknown): void; close(h: unknown): boolean; show(h: unknown, cmd: number): void; lock(): boolean; sleep(): boolean; handle(n: number): unknown; foreground(): WindowInfo | null; front(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
+interface Api { list(): (WindowInfo & { hwnd: unknown; pid: number; min: boolean })[]; focus(h: unknown): void; close(h: unknown): boolean; show(h: unknown, cmd: number): void; admin(): boolean; lock(): boolean; sleep(): boolean; handle(n: number): unknown; foreground(): WindowInfo | null; front(): WindowInfo | null; busy(): boolean; parents(): Map<number, number>; frontPid(): number }
 let api: Api | null | undefined;
 
 function load(): Api | null {
@@ -52,6 +52,7 @@ function load(): Api | null {
     focus(h) { if (IsIconic(h)) ShowWindow(h, 9); keybd(0xe8, 0, 0, 0); keybd(0xe8, 0, 2, 0); SetForegroundWindow(h); },
     close: (h) => PostMessageW(h, 0x10 /* WM_CLOSE */, 0, 0),
     show(h, cmd) { ShowWindow(h, cmd); },
+    admin: () => koffi.load('shell32.dll').func('bool __stdcall IsUserAnAdmin()')(),
     lock: () => user.func('bool __stdcall LockWorkStation()')(),
     sleep: () => koffi.load('powrprof.dll').func('bool __stdcall SetSuspendState(bool hibernate, bool force, bool noWake)')(false, false, false),
     handle: (n) => koffi.as(BigInt(n), 'void *'),
@@ -100,6 +101,9 @@ export function showWindow(part: string, state: 'minimize' | 'maximize' | 'resto
   const a = get(); if (!a) throw missing('Mudar janelas'); const hit = matchWindows(a.list(), part); if (!hit.length) return null;
   for (const w of state === 'minimize' ? hit : hit.slice(0, 1)) { a.show(w.hwnd, state === 'minimize' ? 6 : state === 'maximize' ? 3 : 9); if (state !== 'minimize') a.focus(w.hwnd); } return hit[0]!.title;
 }
+let admin: boolean | undefined;
+/** Este processo tem privilégio de administrador. */
+export const isAdmin = () => (admin ??= get()?.admin() ?? false);
 export function lockOrSleep(what: 'lock' | 'sleep') { const a = get(); if (!a) throw missing(what === 'lock' ? 'Bloquear' : 'Suspender'); if (!(what === 'lock' ? a.lock() : a.sleep())) throw new Error(`O Windows não deixou ${what === 'lock' ? 'bloquear' : 'suspender'} o computador.`); }
 const BROWSER = /^(chrome|msedge|brave|opera|vivaldi|firefox)\.exe$/i, TAIL = '( (e|and) (mais )?\\d+ [^-–—]+( [-–—] [^-–—]+)?)?( [-–—] (google chrome|microsoft edge|brave|opera|vivaldi|mozilla firefox))?$';
 const CHAT = new RegExp('(^|[-–—|·] ?)claude' + TAIL), CODE = new RegExp('(^|[-–—|·] ?)claude code' + TAIL);

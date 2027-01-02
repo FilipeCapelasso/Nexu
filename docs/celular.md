@@ -7,20 +7,20 @@ Você escreve no app Claude do celular, o Nexus confirma e faz no computador. O 
 ## O que é preciso
 
 - Plano Pro, Max, Ultra, Team ou Enterprise. Chave de API não serve.
-- Claude Code 2.1.321 ou mais novo, com login feito no computador. Para atualizar: `claude update` no Terminal.
+- Claude Code 2.1.321 ou mais novo, com login feito no computador. Se for mais antigo, o Nexus atualiza sozinho.
 - App Claude no celular, com a **mesma conta**.
 - Computador ligado, com internet e fora da tela de senha.
 
 ## Ativar, uma vez só, na frente do computador
 
 1. No painel, aba **Celular**, clique em *Ativar ordens do celular*.
-2. Abre uma janela preta do Claude Code. Na primeira vez ela pergunta se você confia na pasta `Nexus` e se quer ligar o Remote Control. Responda `y` e Enter nas duas.
+2. Abre uma janela preta do Claude Code. Na primeira vez ela pergunta se você confia na pasta `Nexus` e se quer ligar o Remote Control. Na primeira, desça com a seta até *Yes* e aperte Enter; na segunda, `y` e Enter.
 3. Aperte a **barra de espaço** nessa janela para ver o QR code e aponte a câmera do celular.
 4. No app Claude, em **Code**, aparece a sessão **Nexus**. É nela que você escreve. Não é um chat comum: chats comuns não alcançam o seu computador.
 
 Para o celular tocar quando ele precisar de você, digite `/config` em uma sessão do Claude Code no computador e ligue as notificações *push*.
 
-Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre quando a internet volta.
+Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre quando a internet volta, **sem janela**. Para ver o QR code outra vez, use *Mostrar a janela e o QR code*. Se o canal fechar logo ao abrir, a janela volta a aparecer, para você ler o motivo.
 
 ## Exemplos
 
@@ -33,6 +33,8 @@ Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre qu
 As pesquisas ficam em `Documentos\Nexus\pesquisas`.
 
 ## O que ele pode fazer
+
+A tabela vale com o **controle total** desligado. Com ele ligado, em Ferramentas, nada pede *Permitir* e o terminal entra: veja [permissões](permissoes.md#controle-total).
 
 | Na hora | Só com o seu toque em *Permitir*, no celular | Nunca |
 |---|---|---|

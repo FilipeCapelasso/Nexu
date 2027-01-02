@@ -2,6 +2,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { grant } from './admin';
 import * as native from './native';
 import { Tabs } from './tabs';
 import { openTabHelper, startApps } from './win';
@@ -22,6 +23,8 @@ export async function selfTest(res: { vad: string; voiceWorker: string; guardWor
   await check('guarda', async () => { const g = new Guard(res.guardWorker, { tried: () => {}, lost: () => {} }); await g.start(); await new Promise((r) => setTimeout(r, 1500)); if (!g.active) throw new Error('parou sozinha'); g.stop(); return 'trava e solta'; });
   await check('foto da tela', async () => { const s = await capture(); return `${s.width} por ${s.height}`; });
   await check('atualizador', () => typeof (require('electron-updater') as typeof import('electron-updater')).autoUpdater.checkForUpdates);
+  // Só na máquina de testes: deixa a tarefa criada, para provar a abertura e a atualização como administrador.
+  if (process.argv.includes('--com-admin')) await check('administrador', async () => { await grant(dir, process.execPath, native.isAdmin()); return 'tarefa criada'; });
   if (process.argv.includes('--com-voz')) await check('voz', async () => {
     if (!voice.status().installed) { voice.install(); while (voice.status().installing) await new Promise((r) => setTimeout(r, 500)); if (!voice.status().installed) throw new Error(voice.status().error ?? 'não instalou'); }
     await voice.transcribe(16_000, new Float32Array(16_000)); voice.listen(true);

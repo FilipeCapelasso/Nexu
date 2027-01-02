@@ -18,4 +18,6 @@
 16. **Atualização pelo GitHub público.** Um repositório privado exigiria embutir uma credencial no aplicativo.
 17. **Guarda em processo separado.** Nenhum código de tecla sai desse processo. A pedido do dono, a guarda só termina por ordem do celular, e nada na tela diz como encerrá-la.
 18. **Rapidez antes da busca perfeita.** Ao clicar no avatar, se a aba do Claude não aparece em menos de um segundo, abre o Claude. Às vezes isso cria uma aba a mais; esperar era pior.
+19. **Controle total como escolha à parte.** Na 0.5, a pedido do dono: terminal, administrador e nenhum pedido de permissão. Vem desligado. O privilégio vem de uma tarefa do Windows, para a pergunta aparecer uma vez só. O terminal é uma ferramenta do Nexus, e não o do Claude Code, para cada comando ficar no Histórico e poder ser interrompido.
+20. **Canal do celular em console escondido.** O Claude Code precisa de um console de verdade, então ele existe, mas a janela nunca aparece. Só volta a aparecer se o canal fechar logo ao abrir.
 19. **Conversa com esforço baixo de raciocínio.** O Claude Code do painel roda com `--effort low`, para agir depressa. Assuntos longos ficam melhores no próprio Claude.

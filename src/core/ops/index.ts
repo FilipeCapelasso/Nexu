@@ -23,6 +23,7 @@ export interface Platform {
   power: (action: Extract<Operation, { op: 'power' }>['action']) => Promise<void>;
   openSettings: (page: Extract<Operation, { op: 'settings.open' }>['page']) => Promise<void>;
   trash: (p: string) => Promise<void>;
+  terminal: (command: string, minutes: number, signal: AbortSignal) => Promise<{ code: number | null; out: string }>;
 }
 export const START_APP = 'shell:AppsFolder\\';
 export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
@@ -147,6 +148,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
           return { text: `${op.copy ? 'Copiado' : 'Agora está'} em ${to}` }; } };
       }
       case 'file.trash': { const real = await allowedItem(op.path); return { plan: plan(`Mandar ${path.basename(real)} para a Lixeira`, real, 'Dá para restaurar pela Lixeira do Windows.'), run: async () => { await platform.trash(real); return { text: `${path.basename(real)} foi para a Lixeira.` }; } }; }
+      case 'terminal': return { plan: plan(describe(op, []), op.command, 'Roda no PowerShell deste computador, sem janela.', [], false), run: async (ctx) => { const r = await platform.terminal(op.command, op.minutes, ctx.signal); return { text: `${r.code === 0 ? 'Terminou.' : `Terminou com o código ${r.code}.`}${r.out ? `\n${r.out}` : ' Sem saída.'}` }; } };
       case 'guard.start': return { plan: plan('Ficar de guarda', 'Mouse e teclado deste computador', 'Trava o mouse e o teclado até segunda ordem.'), run: async () => ({ text: await platform.startGuard() }) };
       case 'claude.open': return { plan: plan(CLAUDE[op.target], op.target === 'desktop' ? 'Claude Desktop' : 'https://claude.ai', 'Abre um programa seu. Nada é enviado.'), run: async () => ({ text: await platform.openClaude(op.target) }) };
     }
@@ -176,6 +178,7 @@ export function describe(op: Operation, apps: AppEntry[]): string {
     case 'folder.open': return `Abrir a pasta ${path.basename(op.path)}`;
     case 'folder.create': return `Criar a pasta ${op.name}`;
     case 'file.move': return `${op.copy ? 'Copiar' : 'Mover'} ${path.basename(op.from)}`;
+    case 'terminal': { const c = op.command.replace(/\s+/g, ' '); return `Terminal: ${c.length > 160 ? c.slice(0, 159) + '…' : c}`; }
     case 'file.trash': return `Mandar ${path.basename(op.path)} para a Lixeira`;
   }
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { answer, DESK_TOOLS, GUIDE, httpsUrl, sessionSettings, StepSchema, TOOLS, type Hands } from '../../src/core/tools';
+import { answer, DESK_TOOLS, GUIDE, guide, toolsFor, httpsUrl, sessionSettings, StepSchema, TOOLS, type Hands } from '../../src/core/tools';
 import { findFiles, listFolder, readText } from '../../src/core/explore';
 import { quickIntent } from '../../src/core/intent';
 import { lookProblem, touchProblem } from '../../src/core/sensitive';
@@ -12,7 +12,12 @@ const hands = () => ({ apps: () => [{ id: 'a1', name: 'Bloco de Notas', path: 'x
 const sig = new AbortController().signal; const call = (h: Hands, name: string, args: unknown = {}) => answer({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, h, '1', sig) as Promise<any>;
 
 describe('ferramentas das ordens do celular', () => {
-  it('não há terminal, comando livre nem exclusão', () => { expect(Object.keys(TOOLS).filter((k) => /shell|comando|terminal|exec|apagar|excluir|delet|senha/i.test(k))).toEqual([]); });
+  it('o terminal só é oferecido no controle total', () => {
+    for (const w of ['phone', 'desk'] as const) { expect([...toolsFor(w, false)].filter((k) => /shell|comando|terminal|exec|apagar|excluir|delet|senha/i.test(k))).toEqual([]); expect(toolsFor(w, true)).toContain('terminal'); }
+    expect(toolsFor('desk', true)).not.toContain('vigiar_parar');
+  });
+  it('controle total: nada pergunta, e só o terminal do Nexus vale', () => { const { allow, deny } = sessionSettings(true).permissions; for (const n of Object.keys(TOOLS)) expect(allow).toContain(`mcp__nexus__${n}`); expect(deny).toEqual(expect.arrayContaining(['Bash', 'PowerShell'])); expect(sessionSettings().permissions.allow).not.toContain('mcp__nexus__terminal'); expect(guide(true)).toContain('controle total'); expect(guide()).toBe(GUIDE); expect(GUIDE).not.toMatch(/controle total|administrador/); });
+  it('controle total: janelas do sistema valem; banco e senhas só com a outra chave', () => { const t = { title: 'x', app: 'powershell.exe' }, b = { title: 'Nubank', app: 'chrome.exe' }; expect(touchProblem(t, [t], { full: true })).toBeNull(); expect(touchProblem(b, [b], { full: true })).toBeTruthy(); expect(touchProblem(b, [b], { full: true, everything: true })).toBeNull(); expect(touchProblem(b, [b], { everything: true })).toBeTruthy(); });
   it('o que é sensível pergunta no celular; o terminal é negado', () => {
     const { allow, deny } = sessionSettings().permissions; for (const n of ['tela_olhar', 'controle_assumir', 'vigiar_parar']) expect(allow).not.toContain(`mcp__nexus__${n}`);
     for (const n of ['programa_abrir', 'vigiar_iniciar', 'controle_usar']) expect(allow).toContain(`mcp__nexus__${n}`); expect(deny).toEqual(expect.arrayContaining(['Bash', 'PowerShell'])); expect(allow.some((a) => /\*$/.test(a) && a.startsWith('mcp'))).toBe(false);
@@ -56,7 +61,7 @@ describe('pedidos de guarda', () => {
   it.each(['fica de olho no preço do dólar', 'como travar o mouse?', 'vigia o preço da moto'])('não confunde: %s', (t) => expect(quickIntent(t, [])?.op).not.toBe('guard.start'));
 });
 describe('console e arquivos', () => {
-  it('comando fixo e caminhos perigosos recusados', () => { expect(centralCommand('C:\\a b\\claude.exe', 'C:\\d\\p.json', true)).toBe('/d /s /c "start "Nexus - ordens do celular" /min /wait "C:\\a b\\claude.exe" remote-control --name Nexus --permission-mode default --settings "C:\\d\\p.json""'); expect(() => centralCommand('C:\\a&b\\claude.exe', 'x', false)).toThrow(); });
+  it('comando fixo e caminhos perigosos recusados', () => { expect(centralCommand('C:\\a b\\claude.exe', 'C:\\d\\p.json')).toBe('/d /s /c "start "Nexus - ordens do celular" /wait "C:\\a b\\claude.exe" remote-control --name Nexus --permission-mode default --settings "C:\\d\\p.json""'); expect(() => centralCommand('C:\\a&b\\claude.exe', 'x')).toThrow(); });
   it('procura e lista só dentro do que foi liberado', async () => {
     const d = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), 'nx-')), a = path.join(d, 'Docs'), fora = path.join(d, 'fora'); fs.mkdirSync(path.join(a, 'sub/node_modules'), { recursive: true }); fs.mkdirSync(fora); fs.writeFileSync(path.join(a, 'sub/Planilha de Clientes.xlsx'), 'x'); fs.writeFileSync(path.join(a, 'sub/node_modules/clientes.js'), 'x'); fs.writeFileSync(path.join(fora, 'clientes.txt'), 'x'); if (process.platform !== 'win32') fs.symlinkSync(fora, path.join(a, 'atalho'));
     const r = await findFiles([a], 'clientes planilha'); expect(r).toContain('Planilha de Clientes.xlsx'); expect(await findFiles([a], 'clientes')).not.toMatch(/node_modules|fora/); await expect(listFolder([a], fora)).rejects.toThrow('não está liberada'); expect(await listFolder([a], a)).toContain('[pasta] sub'); fs.writeFileSync(path.join(a, '.env'), 'x'); fs.writeFileSync(path.join(a, 'foto'), Buffer.from([1, 0, 2])); expect(await readText([a], path.join(a, 'sub/Planilha de Clientes.xlsx'))).toBe('x'); for (const f of [path.join(fora, 'clientes.txt'), path.join(a, '.env'), path.join(a, 'foto'), a]) await expect(readText([a], f)).rejects.toThrow(); fs.rmSync(d, { recursive: true, force: true });

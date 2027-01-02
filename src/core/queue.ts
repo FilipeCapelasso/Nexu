@@ -13,6 +13,8 @@ export interface QueueDeps {
   isPaused: () => boolean;
   /** Modo livre: executa sem pedir aprovação. */
   isFree?: () => boolean;
+  /** Controle total: aceita comandos do terminal. */
+  isFull?: () => boolean;
   /** Falha interna, para o registro. */ onFault?: (e: Error) => void; onChange: (t: TaskView) => void;
   timeoutMs?: number;
 }
@@ -35,7 +37,7 @@ export class TaskQueue {
 
   /** `now`: não espera a tarefa anterior. Só para o que não mexe em arquivos, como ir para uma janela. */
   submit(op: Operation, origin: Origin, title: string, now = false): TaskView {
-    const d = decide(op, origin, { paused: this.deps.isPaused(), free: this.deps.isFree?.() ?? false });
+    const d = decide(op, origin, { paused: this.deps.isPaused(), free: this.deps.isFree?.() ?? false, full: this.deps.isFull?.() ?? false });
     const view: TaskView = { id: randomUUID(), op: op.op, origin, title, status: 'queued', risk: d.risk, progress: null, plan: null, result: null, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null, undoId: null };
     const abort = new AbortController();
     const entry = { view, op, abort, settled: Promise.resolve(view) };

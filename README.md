@@ -1,4 +1,4 @@
-# Claude Nexus 0.4.0
+# Claude Nexus 0.5.0
 
 Assistente de mesa para Windows 10 e 11: um rosto de titânio em 3D, com energia vermelha, que vive na sua tela, atende por “Parceiro”, conversa pelo Claude, abre programas, pesquisa, organiza pastas e se atualiza sozinho.
 
@@ -8,13 +8,13 @@ Assistente de mesa para Windows 10 e 11: um rosto de titânio em 3D, com energia
 
 ## Instalar
 
-1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.4.0.exe.sha256`:
+1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.5.0.exe.sha256`:
 
    ```powershell
-   Get-FileHash .\ClaudeNexus-Setup-0.4.0.exe -Algorithm SHA256
+   Get-FileHash .\ClaudeNexus-Setup-0.5.0.exe -Algorithm SHA256
    ```
 
-2. Abra o `ClaudeNexus-Setup-0.4.0.exe`. Ele instala só para o seu usuário e não pede administrador.
+2. Abra o `ClaudeNexus-Setup-0.5.0.exe`. Ele instala só para o seu usuário e não pede administrador.
    O instalador **não tem assinatura digital**, porque isso exige um certificado pago. O Windows deve mostrar "O Windows protegeu o computador". Se o SHA-256 conferiu, use *Mais informações* e *Executar assim mesmo*.
 3. Para conversar com o Claude, instale o Claude Code oficial, se ainda não tiver:
 
@@ -67,7 +67,9 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 - Ler os chats do `claude.ai` sozinho. Para procurar neles, importe a exportação oficial em Ajustes. Sem ela, o Nexus abre o Claude Desktop com um pedido pronto para procurar.
 - Avisos de chats do `claude.ai` e de sessões na nuvem. Esses serviços não enviam eventos a outros programas; use as notificações do app Claude.
 
-**Não existe nesta versão:** uso do terminal, exclusão definitiva de arquivos, ações em janelas de banco, pagamento ou senhas, e assinatura digital. Janelas abertas como administrador e a tela de senha do Windows também ficam fora do alcance.
+**Só com o controle total ligado** (em Ferramentas): terminal, administrador e ordens do celular sem tocar em *Permitir*. Leia antes o [que isso significa](docs/permissoes.md#controle-total).
+
+**Não existe nesta versão:** passar pela tela de senha do Windows e assinatura digital.
 
 ## Atualizações
 

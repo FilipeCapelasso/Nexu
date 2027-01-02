@@ -22,6 +22,7 @@ describe('política de permissões', () => {
     expect(OperationSchema.safeParse({ op: 'folder.organize', path: '/a', mode: 'type', approved: true }).success).toBe(false);
     expect(OperationSchema.safeParse({ op: 'document.create', folder: '/a', name: 'n', ext: 'exe', content: '' }).success).toBe(false);
   });
+  it('terminal: negado sempre, menos no controle total', () => { const op = { op: 'terminal', command: 'dir', minutes: 1 } as const; for (const o of ['user', 'claude'] as const) { expect(decide(op, o, { paused: false, free: true }).kind).toBe('deny'); expect(decide(op, o, { paused: false, full: true }).kind).toBe('allow'); expect(decide(op, o, { paused: true, full: true }).kind).toBe('deny'); } expect(REQUESTS['settings.set'].safeParse({ fullControl: true }).success).toBe(false); });
   it('não existe canal de shell no IPC', () => { expect(Object.keys(REQUESTS).filter((k) => /shell|exec|eval|command|spawn/i.test(k))).toEqual([]); });
 });
 describe('caminhos do Windows', () => {

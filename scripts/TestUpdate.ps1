@@ -17,7 +17,7 @@ if (-not (Test-Path $exe)) { throw "Nao instalou em $dir" }
 function Get-Installed { (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion }
 # As pecas nativas e a voz so sao conferidas de verdade no aplicativo empacotado.
 $dados = Join-Path $env:LOCALAPPDATA 'ClaudeNexus'
-$auto = Start-Process $exe -ArgumentList '--autoteste', '--com-voz' -PassThru
+$auto = Start-Process $exe -ArgumentList '--autoteste', '--com-voz', '--com-admin' -PassThru
 if (-not $auto.WaitForExit(300000)) { $auto.Kill(); throw 'O autoteste nao terminou.' }
 $r = Get-Content (Join-Path $dados 'autoteste.json') -Raw -Encoding utf8; Write-Host $r
 if (-not ($r | ConvertFrom-Json).ok) { throw 'O aplicativo instalado falhou no autoteste.' }
@@ -26,7 +26,15 @@ Set-Content (Join-Path $dir 'resources/app-update.yml') "provider: generic`nurl:
 $server = Start-Process node -ArgumentList 'tests/fixtures/update-server.mjs', 'prova', '8765' -PassThru -NoNewWindow -RedirectStandardOutput prova/servidor.log
 $log = Join-Path $env:LOCALAPPDATA 'ClaudeNexus/logs/nexus.log'
 try {
-  Start-Process $exe
+  # Aberto sem privilegio, como no menu Iniciar, ele precisa passar a vez para a tarefa e voltar como administrador.
+  $antes = @(Select-String -Path $log -Pattern 'Iniciado .* como administrador' -ErrorAction SilentlyContinue).Count
+  runas /trustlevel:0x20000 "`"$exe`""
+  for ($i = 0; $i -lt 30 -and -not (Get-CimInstance Win32_Process -Filter "Name='Claude Nexus.exe'" | Where-Object CommandLine -like '*--admin*'); $i++) { Start-Sleep 1 }
+  Get-CimInstance Win32_Process -Filter "Name='Claude Nexus.exe'" | Where-Object CommandLine -notlike '*--type=*' | ForEach-Object { Write-Host "Aberto: $($_.CommandLine)" }
+  if (-not (Get-CimInstance Win32_Process -Filter "Name='Claude Nexus.exe'" | Where-Object CommandLine -like '*--admin*')) { throw 'Nao passou a vez para a tarefa do administrador.' }
+  Start-Sleep 3
+  if (@(Select-String -Path $log -Pattern 'Iniciado .* como administrador').Count -le $antes) { throw 'Abriu sem administrador.' }
+  Write-Host 'Abriu como administrador sem perguntar.'
   $t = [Diagnostics.Stopwatch]::StartNew()
   while ($t.Elapsed.TotalSeconds -lt 330 -and -not ((Get-Installed) -like "$next*")) { Start-Sleep 3 }
   Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 25
@@ -36,12 +44,16 @@ try {
   for ($i = 0; $i -lt 30 -and -not (Get-Process 'Claude Nexus' -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
   if (-not (Get-Process 'Claude Nexus' -ErrorAction SilentlyContinue)) { throw 'Nao reabriu depois de atualizar.' }
   Write-Host 'Reabriu sozinho.'
+  for ($i = 0; $i -lt 20 -and -not (Select-String -Path $log -SimpleMatch "Iniciado $next" | Where-Object Line -like '*como administrador*'); $i++) { Start-Sleep 1 }
+  if (-not (Select-String -Path $log -SimpleMatch "Iniciado $next" | Where-Object Line -like '*como administrador*')) { throw 'Depois de atualizar voltou sem administrador.' }
+  Write-Host 'Continuou como administrador depois de atualizar.'
 } finally { if (-not $server.HasExited) { $server.Kill() } }
 Get-Process 'Claude Nexus' | Stop-Process -Force; Start-Sleep 2
 $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' | Select-Object -First 1
 Start-Process $un.FullName -ArgumentList '/S' -Wait
 for ($i = 0; $i -lt 20 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
 if (Test-Path $exe) { throw 'O desinstalador deixou o programa.' }
+if (Get-ScheduledTask -TaskName ClaudeNexus -ErrorAction SilentlyContinue) { throw 'O desinstalador deixou a tarefa do administrador.' }
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'ClaudeNexus/avisos')) { throw 'O desinstalador deixou a pasta de avisos.' }
 if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'ClaudeNexus/nexus.db'))) { throw 'O desinstalador apagou os dados sem confirmacao.' }
 Write-Host 'Desinstalou e manteve os dados.'

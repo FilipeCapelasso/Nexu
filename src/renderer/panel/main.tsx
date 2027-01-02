@@ -125,6 +125,18 @@ function Tasks() {
   return <><Alerts />{wait.map((t) => <Approval key={t.id} t={t} />)}{rest.map((t) => <Task key={t.id} t={t} />)}</>;
 }
 
+/** Controle total: liga e desliga em um clique; quem confirma o administrador é o próprio Windows. */
+function Full() {
+  const { s, act } = useApp(), on = s.settings.fullControl, win = s.platform === 'win32'; const [busy, setBusy] = useState(false);
+  const set = (v: boolean) => { setBusy(true); act(() => call('full.set', v).finally(() => setBusy(false))); };
+  return <section><h2>{on ? 'Controle total ligado' : 'Controle total'}</h2>
+    <p>{on ? 'Faço o que você pedir, daqui ou do celular, sem pedir permissão, e uso o terminal quando preciso.' : 'Com ele ligado, faço o que você pedir, daqui ou do celular, sem pedir permissão. Ganho o terminal e rodo como administrador.'}</p>
+    {!on && <ul className="plain"><li>O Windows pergunta uma vez se você permite. Responda Sim. Depois eu reabro sozinho, sempre como administrador.</li><li>Quem entrar na sua conta do Claude manda neste computador inteiro. Use senha forte e verificação em duas etapas.</li><li>Posso errar, ou ser enganado por algo escrito em um site. Sem pedido de permissão, ninguém confere antes. Tenha cópia do que é importante.</li></ul>}
+    {on && win && !s.admin && <p className="bad">Estou sem administrador agora. Desligue e ligue de novo, e responda Sim ao Windows.</p>}
+    {on && <><p className="small">Cada comando fica no Histórico. Ctrl+Alt+Espaço interrompe na hora. Senhas e códigos continuam com você.</p><Toggle k="fullPrivate" label="Agir também com banco e senhas na tela" hint="Desligado, eu paro quando há uma janela de banco, de pagamento ou de senhas à vista. Ligado, a imagem dela pode ir para o Claude." /></>}
+    <div className="row">{on ? <button disabled={busy} onClick={() => set(false)}>Desligar controle total</button> : <button className="primary" disabled={busy || !win} onClick={() => set(true)}>{busy ? 'Esperando o Windows' : 'Ligar controle total'}</button>}</div></section>;
+}
+
 function Tools() {
   const { s, act, go } = useApp(); const run = (op: Operation) => act(async () => { await call('task.run', op); go('tarefas'); });
   const [win, setWin] = useState(''); const [find, setFind] = useState(''); const free = s.settings.freeMode;
@@ -132,6 +144,7 @@ function Tools() {
   const save = (p: string, mode: 'type' | 'month') => act(() => call('routine.save', { name: `${base(p)} por ${mode === 'type' ? 'tipo' : 'mês'}`, operation: { op: 'folder.organize', path: p, mode } }));
   return (
     <>
+      <Full />
       <section><Toggle k="freeMode" label="Liberar todos os programas e ações" hint="O que você pedir na conversa acontece na hora, sem aprovação: programas, janelas, pastas pessoais e, quando preciso, a tela, o mouse e o teclado. A imagem da tela vai para o Claude. Ctrl+Alt+Espaço interrompe." /></section>
       <section><h2>Programas liberados</h2>{s.apps.length > 8 && <input aria-label="Procurar programa" placeholder={`Procurar entre ${s.apps.length} programas`} value={find} onChange={(e) => setFind(e.target.value)} />}
         {hits.slice(0, find.trim() ? 30 : 8).map((a) => <div className="item line" key={a.id}><strong title={a.path}>{a.name}</strong><div className="row"><button onClick={() => run({ op: 'app.open', appId: a.id })}>Abrir</button>{!a.path.startsWith('shell:') && <button className="link" onClick={() => act(() => call('app.remove', a.id))}>Remover</button>}</div></div>)}
@@ -162,21 +175,22 @@ function History() {
 const CENTRAL = { off: 'Mande ordens de onde estiver', starting: 'Preparando o canal', waiting: 'Falta responder no console', ready: 'Pronto para receber ordens', error: 'O canal não abriu' } as const;
 const ORDERS = ['fica de olho no meu computador e me avisa se alguém mexer', 'pesquisa em vários sites como este (cole o link) e separa ideias para o nosso projeto', 'acha a planilha de clientes e abre no computador', 'pode liberar o computador'];
 function Phone() {
-  const { s, act } = useApp(); const r = s.remote, c = s.central, g = s.guard, win = s.platform === 'win32', on = s.settings.remoteOrders, phone = c.phase === 'ready' && s.online; const ago = c.lastOrder ? when(c.lastOrder) : null;
+  const { s, act, go } = useApp(); const r = s.remote, c = s.central, g = s.guard, win = s.platform === 'win32', on = s.settings.remoteOrders, phone = c.phase === 'ready' && s.online; const ago = c.lastOrder ? when(c.lastOrder) : null;
   return (
     <>
       <section><h2>{CENTRAL[c.phase]}</h2>
         {!on && <><p>Você escreve ou dita no app Claude do celular, eu confirmo e faço aqui no computador, mesmo com você longe.</p><p className="small">Usa o Remote Control oficial do Claude Code, com a sua conta. Nenhuma porta fica aberta para a internet. Ao ativar, crio a pasta {c.folder}, mantenho o computador acordado e passo a iniciar com o Windows.</p><button className="primary" disabled={!s.claude.installed || !win} onClick={() => act(() => call('central.set', true))}>Ativar ordens do celular</button>{!win && <p>Disponível somente no Windows.</p>}{win && !s.claude.installed && <p>Instale o Claude Code primeiro, em Ajustes.</p>}</>}
-        {on && c.phase === 'waiting' && <><p>Abri uma janela preta do Claude Code. Na primeira vez ela faz duas perguntas:</p><ol className="plain"><li>se você confia na pasta Nexus: digite y e Enter;</li><li>se quer ligar o Remote Control: digite y e Enter.</li></ol><p>Depois, aperte a barra de espaço nela para ver o QR code e aponte a câmera do celular. Este aviso muda sozinho quando der certo.</p></>}
+        {on && c.phase === 'waiting' && c.hidden && <p>Estou ligando o canal em segundo plano, sem janela. Este aviso muda sozinho quando der certo. Se demorar mais de um minuto, mostre a janela: o Claude Code pode estar perguntando algo.</p>}
+        {on && c.phase === 'waiting' && !c.hidden && <><p>Abri uma janela preta do Claude Code. Na primeira vez ela faz duas perguntas:</p><ol className="plain"><li>se você confia na pasta Nexus: escolha Yes com a seta para baixo e aperte Enter;</li><li>se quer ligar o Remote Control: digite y e Enter.</li></ol><p>Da próxima vez ela não aparece mais: o canal abre escondido.</p><p>Depois, aperte a barra de espaço nela para ver o QR code e aponte a câmera do celular. Este aviso muda sozinho quando der certo.</p></>}
         {on && c.phase === 'ready' && <><p>No app Claude do celular, abra <strong>Code</strong> e entre na sessão <strong>Nexus</strong>. É nela que você manda as ordens.{ago && ` Última ordem: ${ago}.`}</p><p>Experimente:</p><ul className="plain">{ORDERS.map((o) => <li key={o}>“{o}”</li>)}</ul></>}
         {c.note && <p className={c.phase === 'error' ? 'bad' : ''}>{c.note}</p>}
-        {on && <div className="row">{c.phase === 'error' && <button className="primary" onClick={() => act(() => call('central.set', true))}>Tentar de novo</button>}{(c.phase === 'ready' || c.phase === 'waiting') && <button onClick={() => act(() => call('central.show'))}>Mostrar o QR code de novo</button>}<button onClick={() => act(() => call('central.set', false))}>Desligar ordens do celular</button></div>}</section>
+        {on && <div className="row">{c.phase === 'error' && <button className="primary" onClick={() => act(() => call('central.set', true))}>Tentar de novo</button>}{(c.phase === 'ready' || c.phase === 'waiting') && <button onClick={() => act(() => call('central.show'))}>Mostrar a janela e o QR code</button>}<button onClick={() => act(() => call('central.set', false))}>Desligar ordens do celular</button></div>}</section>
       <section><h2>Guarda</h2><p>Travo o mouse e o teclado até a segunda ordem. Se alguém mexer, corro até o mouse e seguro, e quem digita recebe um aviso na tela.</p>
         <p>Só uma ordem sua pelo celular libera: “pode liberar”. Quem estiver na frente do computador não consegue pausar nem fechar o Nexus, nem falar com ele.</p>
         <div className="row">{g.countdown > 0 ? <button className="primary" onClick={() => act(() => call('guard.cancel'))}>Desistir ({g.countdown})</button> : <button disabled={!phone || g.on} onClick={() => act(() => call('task.run', { op: 'guard.start' }))}>{g.on ? 'De guarda' : 'Ficar de guarda agora'}</button>}</div>
         {!phone && <p>Para usar, ative antes as ordens do celular.</p>}
         <p className="small">Tenha também uma senha no Windows. As teclas apertadas durante a guarda não são gravadas nem enviadas; só a contagem e o horário.</p></section>
-      <section><h2>O que o celular pode fazer</h2><ul className="plain"><li>Na hora: abrir programas, sites e arquivos, procurar arquivos pelo nome, organizar pastas, pesquisar na web, começar a guarda.</li><li>Com o seu toque em Permitir, no celular: ver a tela, usar o mouse e o teclado, liberar a guarda e ler ou mudar arquivos fora da pasta Nexus.</li><li>Nunca: usar o terminal, passar pela tela de senha ou mexer com uma janela de banco ou de senhas à vista.</li></ul>
+      <section><h2>O que o celular pode fazer</h2>{s.settings.fullControl ? <p>Tudo o que você pedir, sem tocar em Permitir: o controle total está ligado. A única barreira é a tela de senha do Windows.{!s.settings.fullPrivate && ' E eu paro quando há uma janela de banco ou de senhas à vista.'}</p> : <><ul className="plain"><li>Na hora: abrir programas, sites e arquivos, procurar arquivos pelo nome, organizar pastas, pesquisar na web, começar a guarda.</li><li>Com o seu toque em Permitir, no celular: ver a tela, usar o mouse e o teclado, liberar a guarda e ler ou mudar arquivos fora da pasta Nexus.</li><li>Nunca: usar o terminal, passar pela tela de senha ou mexer com uma janela de banco ou de senhas à vista.</li></ul><button className="link" onClick={() => go('ferramentas')}>Não quero ser perguntado: ligar o controle total</button></>}
         <Toggle k="remoteHands" label="Deixar o celular pedir a tela, o mouse e o teclado" hint="A imagem da tela vai para o Claude, como qualquer foto que você manda na conversa." /><Toggle k="keepAwakeRemote" label="Não suspender o computador" hint="A tela ainda pode apagar. Se o Windows pedir a senha depois disso, as ordens param até alguém entrar." /></section>
       <section><h2>O que é preciso</h2><ul className="plain"><li>Plano Pro, Max, Ultra, Team ou Enterprise. Chave de API não serve.</li><li>A mesma conta no computador e no app Claude do celular.</li><li>Computador ligado, com internet e sem estar na tela de senha.</li></ul><button className="link" onClick={() => act(() => call('link.open', 'remote-docs'))}>Ler a documentação oficial</button></section>
       <section><h2>{r.running ? 'Pasta de projeto aberta' : 'Programar pelo celular'}</h2>
