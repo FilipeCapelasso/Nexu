@@ -215,7 +215,7 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ok(wc, perm));
   const res = { guardWorker: path.join(dist, 'main', 'guard-worker.cjs') };
   ctl = new Controller({ push: (m) => { push(m); if (m.type === 'state') rebuildTray(); }, openPanel, panel: () => panel, role: roleOf, settingsChanged, stage, relaunch: (up) => { reopen = up ? 'admin' : 'comum'; app.quit(); },
-    page: (name) => `${ORIGIN}/${name}.html`, prefs: () => prefs('studio.cjs'), stopKey: () => { if (ctl) syncStop(); }, hideFace: (on) => avatar?.setContentProtection(on),
+    page: (name) => `${ORIGIN}/${name}.html?modo=${(globalThis as any).modo ?? ''}`, prefs: () => prefs('studio.cjs'), stopKey: () => { if (ctl) syncStop(); }, hideFace: (on) => avatar?.setContentProtection(on),
     // Quem está por perto sempre vê que há uma gravação.
     showFace: (on) => { if (!avatar) return; if (on) { if (!avatar.isVisible()) avatar.showInactive(); } else if (ctl.store.meta('oculto') === '1' && !ctl.orders.guard.on) avatar.hide(); } }, app.getPath('userData'), res);
   // A opção mostra o que o Windows tem de fato: quem desligou no Gerenciador de Tarefas ou reinstalou não vê "ligado" sem estar.

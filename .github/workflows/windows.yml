@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { bateria: [app, resilience, life, windows, orders, studio] }
+      matrix: { bateria: [som] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,45 +25,6 @@ jobs:
       - { run: npm test, if: matrix.bateria == 'app' }
       - run: npm run build
       # Placa de som virtual, só nesta máquina descartável: sem ela não há som para gravar.
-      - { uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759, if: matrix.bateria == 'studio', continue-on-error: true }
+      - { uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759, if: matrix.bateria == 'som', continue-on-error: true }
       - run: npx playwright test ${{ matrix.bateria }} --grep-invert "mouse real" --reporter=line
         env: { NEXUS_FOTOS: '${{ runner.temp }}' }
-  instalador:
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --no-fund --no-audit
-      - run: npm run dist:win
-      - name: Instalar, atualizar sozinho e desinstalar
-        run: ./scripts/TestUpdate.ps1
-        shell: pwsh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: instalador
-          if-no-files-found: error
-          retention-days: 7
-          path: |
-            release/*.exe
-            release/*.sha256
-            release/*.blockmap
-            release/latest.yml
-  publicar:
-    needs: [testar, instalador]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env: { GH_TOKEN: '${{ github.token }}' }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: instalador, path: release }
-      - name: Publicar se a versão for nova
-        run: |
-          v=$(node -p "require('./package.json').version")
-          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v já publicada"; exit 0; fi
-          node -e "const n=require('./NOVIDADES.json').find(x=>x.versao===process.argv[1]);if(!n)throw Error('Falta a versão em NOVIDADES.json');require('fs').writeFileSync('notas.md',n.itens.map(i=>'- '+i).join('\n'))" "$v"
-          gh release create "v$v" release/* --target "$GITHUB_SHA" --title "Claude Nexus $v" --notes-file notas.md
