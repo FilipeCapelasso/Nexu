@@ -21,3 +21,4 @@
 19. **Controle total como escolha à parte.** Na 0.5, a pedido do dono: terminal, administrador e nenhum pedido de permissão. Vem desligado. O privilégio vem de uma tarefa do Windows, para a pergunta aparecer uma vez só. O terminal é uma ferramenta do Nexus, e não o do Claude Code, para cada comando ficar no Histórico e poder ser interrompido.
 20. **Canal do celular em console escondido.** O Claude Code precisa de um console de verdade, então ele existe, mas a janela nunca aparece. Só volta a aparecer se o canal fechar logo ao abrir.
 21. **Efeitos são só imagem.** Travar o Windows de verdade poderia fazer o dono perder trabalho. O efeito cobre a tela, segura o mouse e o teclado e sempre tem prazo e saída.
+22. **Atualização não interrompe a guarda.** Instalar solta o mouse e o teclado por cerca de 1 minuto. Sozinho, o Nexus espera; por ordem do celular, atualiza e volta à guarda.

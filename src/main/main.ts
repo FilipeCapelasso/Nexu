@@ -222,6 +222,8 @@ void app.whenReady().then(() => {
   if (app.isPackaged && process.platform === 'win32' && ctl.store.settings().autoStart && !app.getLoginItemSettings().launchItems.some((i) => i.name === 'ClaudeNexus' && i.enabled)) ctl.store.setSettings({ autoStart: false });
   nativeTheme.themeSource = ctl.store.settings().theme;
   ipcMain.handle('nexus:request', (e, name, input) => ctl.handle(e, name, input));
+  // Aberto pela atualização com o Windows na tela de senha: o aviso do bloqueio já passou.
+  if (process.platform === 'win32' && powerMonitor.getSystemIdleState(60) === 'locked') ctl.setPaused(true, 'lock');
   syncStop(); wireAvatar(); createAvatar(); createPanel(); gazeLoop();
   const still = () => ctl.store.settings().motion === 'reduced' || (ctl.store.settings().motion === 'system' && systemPreferences.getAnimationSettings().prefersReducedMotion);
   life = new LifeEngine({ window: () => avatar, size: () => dims(ctl.store.settings().avatarSize), home: () => home, idle: () => (!app.isPackaged && process.env.NEXUS_TEST_IDLE ? Number(fs.readFileSync(process.env.NEXUS_TEST_IDLE, 'utf8')) : powerMonitor.getSystemIdleTime()),

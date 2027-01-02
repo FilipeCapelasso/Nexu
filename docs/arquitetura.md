@@ -63,3 +63,5 @@ Para ser imediato, o auxiliar que lê as abas (`src/main/tabs.ts`) fica ligado d
 ## Atualização
 
 `src/main/updater.ts` usa o electron-updater com as publicações do GitHub. O endereço vem gravado no aplicativo e o pacote só é aceito se o SHA-512 conferir.
+
+Um só relógio, a cada 5 segundos, decide tudo: procurar, recomeçar um download parado, instalar. Antes de instalar, o Nexus anota a pausa e a guarda, para devolvê-las ao reabrir, e deixa o vigia (`src/main/rescue.ts`): um PowerShell escondido, fora do processo do Nexus, que o reabre se ele e o instalador sumirem por 30 segundos. O vigia termina assim que o Nexus volta, ou em 15 minutos.

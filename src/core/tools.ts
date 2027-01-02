@@ -27,6 +27,7 @@ export interface Hands {
   find(name: string, folder?: string): Promise<string>; list(folder?: string): Promise<string>; read(file: string): Promise<string>;
   guardStart(message?: string): Promise<string>; guardStop(): string; guardWait(minutes: number, signal: AbortSignal): Promise<string>;
   look(monitor: number): Promise<Shot>; controlStart(minutes: number, why: string): Promise<Shot>; controlStep(s: Step): Promise<Shot>; controlRun(s: Step[], signal: AbortSignal): Promise<Shot>; controlEnd(): string;
+  /** Procura, baixa e instala a versão nova do Nexus. */ update(): Promise<string>;
   say(text: string, aloud: boolean): string; pose(act: Activity, seconds: number, place?: Place): string;
 }
 export type Part = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -42,6 +43,7 @@ export function httpsUrl(raw: string): string {
 }
 export const TOOLS: Record<string, Tool> = {
   estado: tool('Mostra a situação do computador e do Nexus: se está travado, pausado, de guarda, e as últimas tarefas.', true, none, (_i, h) => h.status()),
+  nexus_atualizar: tool('Procura uma versão nova do próprio Nexus no GitHub, baixa e instala agora. Ele já faz isso sozinho; use quando a pessoa pedir. Se houver versão nova, esta sessão cai e outra aparece no app em cerca de 1 minuto.', true, none, (_i, h) => h.update(), true),
   avatar_dizer: tool('Faz o avatar mostrar uma frase curta na tela do computador e, se pedido, falar em voz alta.', true, z.strictObject({ texto: short, em_voz_alta: z.boolean().optional() }), (i, h) => h.say(i.texto, i.em_voz_alta ?? false)),
   programas_procurar: tool('Procura programas instalados pelo nome. Sem nome, lista os primeiros.', true, z.strictObject({ nome: z.string().max(80).optional() }), (i, h) => {
     const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), all = h.apps(), hit = all.filter((a) => fold(a.name).includes(fold(i.nome ?? '')));
@@ -127,6 +129,9 @@ Foto da tela para guardar: tela_capturar. Vídeo ou som: gravar_iniciar, e grava
 
 ## Usar o mouse e o teclado
 Prefira as ferramentas prontas${full ? ' e o terminal' : ''}. Se não bastarem, ${full ? 'use controle_usar direto' : 'peça com controle_assumir'}, olhando a tela; quando já souber os próximos passos, mande todos juntos com controle_sequencia. Termine com controle_soltar.
+
+## Atualizar o Nexus
+Ele procura versões novas sozinho. Se a pessoa pedir (“atualiza o Nexus”), use nexus_atualizar e repasse a resposta na hora: logo depois esta sessão cai. Para saber a versão, use estado.
 
 ## Limites
 Com o Windows bloqueado (tela de senha), nada funciona, e isso não se contorna. Diga à pessoa.

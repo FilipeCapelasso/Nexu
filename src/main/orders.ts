@@ -12,7 +12,7 @@ import * as input from './input';
 import * as native from './native';
 
 export interface Stage { /** Avatar em posto de guarda ou de volta à vida normal. */ guard(on: boolean): void; /** Corre até o cursor e segura. */ grab(): void; notice(text: string): void; /** Enquanto o celular usa o mouse, o avatar deixa os cliques passarem. */ handsOff(on: boolean): void; /** Leva o rosto a um lugar e muda a cara dele. */ pose(act: Activity, ms: number, place?: Place): void }
-interface Deps { log: Logger; queue: TaskQueue; stage: Stage; settings: () => Settings; paused: () => 'user' | 'lock' | null; apps: () => AppEntry[]; folders: () => string[]; act: (op: Operation) => TaskView; show: (act: Activity, text: string, title: string, ms?: number) => void; speak: (t: string) => void; changed: () => void; extra: () => string; /** O celular consegue mandar a segunda ordem. */ phone: () => boolean }
+interface Deps { log: Logger; queue: TaskQueue; stage: Stage; settings: () => Settings; paused: () => 'user' | 'lock' | null; apps: () => AppEntry[]; folders: () => string[]; act: (op: Operation) => TaskView; show: (act: Activity, text: string, title: string, ms?: number) => void; speak: (t: string) => void; changed: () => void; extra: () => string; /** Versão baixada que espera a hora de entrar. */ news: () => string | null; update: () => Promise<string>; /** O celular consegue mandar a segunda ordem. */ phone: () => boolean }
 export const NO_KEYS = 'Não pode mexer no teclado até a segunda ordem.';
 const clock = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -21,6 +21,11 @@ export class Orders implements Hands {
   guard: GuardStatus = { on: false, countdown: 0, since: null, by: 'here', keys: 0, mouse: 0 }; control: { until: number; why: string } | null = null;
   private g: Guard; private count?: NodeJS.Timeout; private message = NO_KEYS; private blocker: number | null = null; private fresh = { keys: 0, mouse: 0, at: 0 }; private ended = ''; private locked = 0; private entered = 0; private bell = new Set<() => void>(); private last: Look | null = null; private controlTimer?: NodeJS.Timeout; lastOrder = 0;
   constructor(worker: string, private d: Deps) { this.g = new Guard(worker, { tried: (w) => this.tried(w), lost: (why) => { this.d.log.error('Guarda: ' + why); this.guardEnd(`A guarda caiu: ${why} O mouse e o teclado estão livres.`); } }); }
+  /** O aviso que a guarda mostra a quem mexe. */
+  get words() { return this.message; }
+  private told = '';
+  /** Atualizar não é uma ação no Windows: vale até na tela de senha. */
+  async update() { if (this.d.paused() === 'user') this.awake(); const g = this.guard.on ? ' A guarda volta sozinha, mas o mouse e o teclado ficam livres por cerca de 1 minuto.' : ''; return (await this.d.update()) + g; }
   /** Não é hora de atualizar nem de reiniciar. */
   get busy() { return this.guard.on || this.guard.countdown > 0 || this.control !== null || Date.now() - this.lastOrder < 10 * 60_000; }
   private awake() { const p = this.d.paused(); if (p) throw new Error(p === 'lock' ? 'O Windows está bloqueado na tela de senha. Não consigo agir até alguém entrar com a senha.' : 'O Nexus foi pausado neste computador. Só dá para retomar nele.'); }
@@ -79,7 +84,8 @@ export class Orders implements Hands {
     const saw = f.at ? `Mexeram no computador às ${clock(f.at)}: ${parts}. ` : ''; if (!this.guard.on) { const w = this.ended || 'A guarda terminou.'; this.ended = ''; return saw + w; }
     if (this.locked) { const l = this.locked; this.locked = 0; return `${saw}O Windows foi bloqueado na tela de senha às ${clock(l)}. A guarda continua.`; }
     if (this.entered) { const l = this.entered; this.entered = 0; return `${saw}Alguém entrou com a senha do Windows às ${clock(l)}. O mouse e o teclado continuam travados.`; }
-    return saw ? saw + 'Nada passou: o mouse e o teclado continuam travados.' : `Tudo quieto. Ninguém mexeu nos últimos ${minutes < 1 ? 'instantes' : `${Math.round(minutes)} min`}.`;
+    const v = this.d.news(), tell = v && v !== this.told ? ` A versão ${v} do Nexus está pronta, mas instalar solta o mouse e o teclado por cerca de 1 minuto, e por isso espera o fim da guarda. Conte à pessoa; se ela quiser agora, use nexus_atualizar.` : ''; if (v) this.told = v;
+    return (saw ? saw + 'Nada passou: o mouse e o teclado continuam travados.' : `Tudo quieto. Ninguém mexeu nos últimos ${minutes < 1 ? 'instantes' : `${Math.round(minutes)} min`}.`) + tell;
   }
 
   // ---------- ver a tela, mouse e teclado ----------

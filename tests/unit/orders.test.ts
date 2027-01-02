@@ -7,7 +7,7 @@ import { Bridge } from '../../src/main/bridge';
 import { centralCommand } from '../../src/main/console';
 import { keyCodes, keyInput, keyList, mouseInput, textList } from '../../src/main/input';
 
-const hands = () => ({ apps: () => [{ id: 'a1', name: 'Bloco de Notas', path: 'x' }], run: vi.fn(async () => 'feito'), status: () => 'tudo certo', find: vi.fn(), list: vi.fn(), guardStart: vi.fn(async () => 'de guarda'), guardStop: vi.fn(() => 'livre'), guardWait: vi.fn(async () => 'quieto'), look: vi.fn(async () => ({ data: 'AAAA', mimeType: 'image/jpeg', note: 'tela' })), controlStart: vi.fn(), controlStep: vi.fn(), controlRun: vi.fn(async () => ({ data: 'AAAA', mimeType: 'image/jpeg', note: 'tela' })), pose: vi.fn(() => 'Pronto.'), controlEnd: () => 'ok', say: () => 'ok' }) as unknown as Hands & Record<string, any>;
+const hands = () => ({ apps: () => [{ id: 'a1', name: 'Bloco de Notas', path: 'x' }], run: vi.fn(async () => 'feito'), status: () => 'tudo certo', find: vi.fn(), list: vi.fn(), guardStart: vi.fn(async () => 'de guarda'), guardStop: vi.fn(() => 'livre'), guardWait: vi.fn(async () => 'quieto'), look: vi.fn(async () => ({ data: 'AAAA', mimeType: 'image/jpeg', note: 'tela' })), controlStart: vi.fn(), controlStep: vi.fn(), controlRun: vi.fn(async () => ({ data: 'AAAA', mimeType: 'image/jpeg', note: 'tela' })), pose: vi.fn(() => 'Pronto.'), controlEnd: () => 'ok', update: vi.fn(async () => 'pronta'), say: () => 'ok' }) as unknown as Hands & Record<string, any>;
 const sig = new AbortController().signal; const call = (h: Hands, name: string, args: unknown = {}) => answer({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, h, '1', sig) as Promise<any>;
 
 describe('ferramentas das ordens do celular', () => {

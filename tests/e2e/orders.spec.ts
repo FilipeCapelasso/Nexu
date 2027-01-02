@@ -32,6 +32,9 @@ test.describe('ordens do celular', () => {
     expect((await ask('arquivo_abrir', { caminho: win ? 'C:\\Windows\\System32\\cmd.exe' : '/bin/sh' })).bad).toBe(true); expect((await ask('controle_usar', { acao: 'clicar', x: 1, y: 1 })).text).toMatch(/controle_assumir/); expect((await ask('vigiar_esperar', { minutos: 0.05 })).bad).toBe(true);
     await ask('avatar_dizer', { texto: 'Pesquisando ideias para o projeto' }); await expect.poll(async () => (await state(r.panel)).avatarDetail).toBe('Pesquisando ideias para o projeto');
   });
+  test('o estado conta a versão; fora do aplicativo instalado, atualizar diz por quê', async () => {
+    expect((await ask('estado')).text).toMatch(/Nexus \d+\.\d+\.\d+\. Atualizações: /); expect(await ask('nexus_atualizar')).toMatchObject({ bad: true, text: expect.stringContaining('aplicativo instalado') });
+  });
   test('mexe nos arquivos liberados e recusa o resto, mesmo com pedido forjado', async () => {
     await r.app.evaluate(({ dialog }, f) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, r.box); await req(r.panel, 'folder.add'); const a = path.join(r.box, 'nexus teste.txt'), b = path.join(r.box, 'nexus renomeado.txt'); fs.writeFileSync(a, 'olá'); expect((await ask('arquivo_ler', { caminho: a })).text).toBe('olá');
     expect((await ask('arquivo_mover', { caminho: a, novo_nome: 'nexus renomeado.txt' })).text).toContain('Agora está em'); expect(fs.existsSync(b)).toBe(true); fs.rmSync(b); expect((await state(r.panel)).tasks[0]).toMatchObject({ op: 'file.move', status: 'done', origin: 'claude' });

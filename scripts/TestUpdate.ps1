@@ -23,7 +23,13 @@ $r = Get-Content (Join-Path $dados 'autoteste.json') -Raw -Encoding utf8; Write-
 if (-not ($r | ConvertFrom-Json).ok) { throw 'O aplicativo instalado falhou no autoteste.' }
 Write-Host "Instalado: $(Get-Installed) em $dir"
 Set-Content (Join-Path $dir 'resources/app-update.yml') "provider: generic`nurl: http://127.0.0.1:8765/`nupdaterCacheDirName: claude-nexus-updater`n"
-$server = Start-Process node -ArgumentList 'tests/fixtures/update-server.mjs', 'prova', '8765' -PassThru -NoNewWindow -RedirectStandardOutput prova/servidor.log
+function Start-Canal($pasta) { Start-Process node -ArgumentList 'tests/fixtures/update-server.mjs', $pasta, '8765' -PassThru -NoNewWindow -RedirectStandardOutput "$pasta/servidor.log" }
+# Primeiro o canal oferece um instalador que nao instala nada e termina: o vigia precisa trazer o Nexus de volta.
+New-Item -ItemType Directory -Force quebrado | Out-Null
+$ruim = "ClaudeNexus-Setup-$next.exe"; Copy-Item "$env:SystemRoot/System32/hostname.exe" "quebrado/$ruim"
+$soma = [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash([IO.File]::ReadAllBytes((Resolve-Path "quebrado/$ruim"))))
+Set-Content quebrado/latest.yml "version: $next`nfiles:`n  - url: $ruim`n    sha512: $soma`n    size: $((Get-Item "quebrado/$ruim").Length)`npath: $ruim`nsha512: $soma`nreleaseDate: '2027-01-01T00:00:00.000Z'`n"
+$server = Start-Canal 'quebrado'
 $log = Join-Path $env:LOCALAPPDATA 'ClaudeNexus/logs/nexus.log'
 try {
   # Aberto sem privilegio, como no menu Iniciar, ele precisa passar a vez para a tarefa e voltar como administrador.
@@ -35,6 +41,13 @@ try {
   Start-Sleep 3
   if (@(Select-String -Path $log -Pattern 'Iniciado .* como administrador').Count -le $antes) { throw 'Abriu sem administrador.' }
   Write-Host 'Abriu como administrador sem perguntar.'
+  $t = [Diagnostics.Stopwatch]::StartNew(); $falhou = "para a $next falhou"
+  while ($t.Elapsed.TotalSeconds -lt 400 -and -not (Select-String -Path $log -SimpleMatch $falhou)) { Start-Sleep 2 }
+  if (-not (Select-String -Path $log -SimpleMatch $falhou)) { Get-Content $log | Select-Object -Last 25; Get-Content quebrado/servidor.log; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object { Write-Host $_.CommandLine.Substring(0, [Math]::Min(200, $_.CommandLine.Length)) }; throw 'O vigia nao reabriu o Nexus depois do instalador quebrado.' }
+  if (-not ((Get-Installed) -like "$v*")) { throw 'O instalador quebrado mudou a versao.' }
+  if (-not (Get-CimInstance Win32_Process -Filter "Name='Claude Nexus.exe'" | Where-Object CommandLine -like '*--admin*')) { throw 'O vigia reabriu sem administrador.' }
+  Write-Host "Com o instalador quebrado, o vigia reabriu a $v como administrador. Ao todo, $([int]$t.Elapsed.TotalSeconds) s."
+  $server.Kill(); $server.WaitForExit(); $server = Start-Canal 'prova'
   $t = [Diagnostics.Stopwatch]::StartNew()
   while ($t.Elapsed.TotalSeconds -lt 330 -and -not ((Get-Installed) -like "$next*")) { Start-Sleep 3 }
   Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 25

@@ -33,6 +33,7 @@ Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre qu
 - “Trava o mouse por 5 minutos.”
 - “Vai para o canto de cima e faz cara de raiva.”
 - “Pode liberar o computador.”
+- “Atualiza o Nexus.”
 
 As pesquisas ficam em `Documentos\Nexus\pesquisas`.
 
@@ -42,7 +43,7 @@ A tabela vale com o **controle total** desligado. Com ele ligado, em Ferramentas
 
 | Na hora | Só com o seu toque em *Permitir*, no celular | Nunca |
 |---|---|---|
-| Ver o estado do computador | Tirar foto da tela | Usar o terminal |
+| Ver o estado do computador e atualizar o Nexus | Tirar foto da tela | Usar o terminal |
 | Mudar volume e música, criar pasta, minimizar e maximizar janelas | Ler, mover, renomear ou mandar arquivos para a Lixeira; fechar janelas; bloquear, reiniciar ou desligar | |
 | Abrir programas, sites, pastas e arquivos | Usar o mouse e o teclado, por até 30 minutos | Passar pela tela de senha |
 | Procurar arquivos pelo nome e organizar pastas | Terminar a guarda | Olhar ou mexer com uma janela de banco, pagamento ou senhas à vista |
@@ -65,6 +66,8 @@ Durante a guarda, o painel some e não dá para pausar nem fechar o programa pel
 
 Tenha também uma senha no Windows. A guarda cuida do mouse e do teclado; quem protege os arquivos é a senha.
 
+Durante a guarda o Nexus não se atualiza sozinho, porque o mouse e o teclado ficariam livres por cerca de 1 minuto. Ele avisa no celular que há versão nova. Se você mandar atualizar, a guarda volta sozinha depois.
+
 ## Desligar
 
 Aba Celular, *Desligar ordens do celular*. Se perder o celular, saia das sessões também nas configurações da sua conta do Claude.
@@ -73,5 +76,6 @@ Aba Celular, *Desligar ordens do celular*. Se perder o celular, saia das sessõe
 
 - Com o Windows na tela de senha, nada funciona até alguém entrar. O Nexus evita que o computador suspenda, mas não que ele peça senha se você configurou assim.
 - Sem internet por cerca de 10 minutos, o canal fecha. O Nexus abre outro quando ela volta, e no celular aparece uma sessão nova.
+- Quando o Nexus se atualiza, a sessão do celular cai por cerca de 1 minuto. Depois, use a sessão **Nexus** mais nova da lista.
 - Vigiar e pesquisar por horas consome o limite do seu plano.
 - *Programar pelo celular*, no fim da aba, abre outra sessão em uma pasta de projeto. Nela valem as permissões normais do Claude Code.

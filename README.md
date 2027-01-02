@@ -1,4 +1,4 @@
-# Claude Nexus 0.5.0
+# Claude Nexus 0.5.1
 
 Assistente de mesa para Windows 10 e 11: um rosto de titânio em 3D, com energia vermelha, que vive na sua tela e cumpre no computador as ordens que você manda pelo app Claude do celular. Abre programas, usa o mouse e o teclado, grava a tela, organiza pastas e se atualiza sozinho.
 
@@ -8,13 +8,13 @@ Assistente de mesa para Windows 10 e 11: um rosto de titânio em 3D, com energia
 
 ## Instalar
 
-1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.5.0.exe.sha256`:
+1. Confira o instalador. O resultado precisa ser igual ao conteúdo de `ClaudeNexus-Setup-0.5.1.exe.sha256`:
 
    ```powershell
-   Get-FileHash .\ClaudeNexus-Setup-0.5.0.exe -Algorithm SHA256
+   Get-FileHash .\ClaudeNexus-Setup-0.5.1.exe -Algorithm SHA256
    ```
 
-2. Abra o `ClaudeNexus-Setup-0.5.0.exe`. Ele instala só para o seu usuário e não pede administrador.
+2. Abra o `ClaudeNexus-Setup-0.5.1.exe`. Ele instala só para o seu usuário e não pede administrador.
    O instalador **não tem assinatura digital**, porque isso exige um certificado pago. O Windows deve mostrar "O Windows protegeu o computador". Se o SHA-256 conferiu, use *Mais informações* e *Executar assim mesmo*.
 3. Para mandar ordens do celular, instale o Claude Code oficial, se ainda não tiver:
 
@@ -71,7 +71,14 @@ Sem o Claude Code, o avatar, as tarefas locais e o atalho para o site do Claude 
 
 ## Atualizações
 
-A cada hora o Nexus procura uma versão nova nas publicações deste repositório, baixa, confere o SHA-512 e instala quando você se afasta do computador. O repositório precisa estar público para isso funcionar. Para publicar uma versão: mude o número em `package.json`, descreva em `NOVIDADES.json` e envie para `main`. A publicação só acontece se os testes no Windows passarem, incluindo o de instalar e se atualizar.
+O Nexus se atualiza **sem ninguém na frente do computador**. A cada 15 minutos ele procura uma versão nova nas publicações deste repositório, baixa, confere o SHA-512, instala e reabre sozinho, em cerca de 1 minuto.
+
+- **Quando instala:** depois de 2 minutos sem uso, ou com o Windows na tela de senha, e 10 minutos depois da sua última ordem. Durante a guarda, uma gravação ou uma tarefa, ele espera.
+- **Agora, pelo celular:** mande “atualiza o Nexus”. A sessão cai e outra aparece na lista do app. “Qual é a versão do Nexus?” mostra a situação.
+- **Se algo falhar:** um vigia reabre o Nexus com a versão que você já tinha. Uma versão que falha 3 vezes só é tentada de novo 12 horas depois.
+- **O que ele não resolve:** computador desligado, sem internet, ou reiniciado e parado na tela de senha sem ninguém ter entrado.
+
+ O repositório precisa estar público para isso funcionar. Para publicar uma versão: mude o número em `package.json`, descreva em `NOVIDADES.json` e envie para `main`. A publicação só acontece se os testes no Windows passarem, incluindo o de instalar e se atualizar.
 
 ## Custos
 

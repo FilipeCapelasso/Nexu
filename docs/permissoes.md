@@ -75,7 +75,7 @@ Não lê a área de transferência, não registra teclas, só captura a tela qua
 | Destino | Quando |
 |---|---|
 | Servidores da Anthropic, pelo Claude Code oficial | Quando você manda uma ordem pelo celular |
-| `github.com/FilipeCapelasso/Nexu` | A cada hora, para procurar atualização |
+| `github.com/FilipeCapelasso/Nexu` | A cada 15 minutos, para procurar atualização |
 | Navegador padrão | Quando você abre o Claude, pesquisa ou abre uma página |
 
 Capturas, vídeos e áudios ficam no computador. O Nexus não os envia a ninguém.

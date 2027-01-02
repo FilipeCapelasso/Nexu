@@ -21,6 +21,7 @@ import { Central } from './central';
 import { Orders, type Stage } from './orders';
 import { Notices } from './notices';
 import { Updater } from './updater';
+import { leaveRescue, rescueScript } from './rescue';
 import { Studio } from './studio';
 import { openTabHelper, startApps } from './win';
 import news from '../../NOVIDADES.json';
@@ -69,7 +70,11 @@ export class Controller {
     void fs.promises.rm(path.join(dataDir, 'voz'), { recursive: true, force: true }).catch((e) => this.log.warn('Módulo de voz antigo: ' + String(e)));
     this.studio = new Studio({ log: this.log, worker: resources.guardWorker, page: ui.page, prefs: ui.prefs, changed: () => this.changed(), hideFace: ui.hideFace, showFace: ui.showFace, stopKey: ui.stopKey });
     this.notices = new Notices(path.join(dataDir, 'avisos'), (n) => void this.onNotice(n));
-    this.updater = new Updater(this.log, () => this.changed(), (v) => this.notify('Atualização pronta', `A versão ${v} entra sozinha quando você se afastar.`, 'ajustes'), () => powerMonitor.getSystemIdleTime() > 120 && !this.busyNow() && !this.orders.busy && !this.studio.busy, () => this.store.settings().autoUpdate);
+    this.updater = new Updater({ log: this.log, changed: () => this.changed(), ready: (v) => this.notify('Atualização pronta', `A versão ${v} entra sozinha quando você se afastar.`, 'ajustes'), auto: () => this.store.settings().autoUpdate,
+      // Na tela de senha não há ninguém usando.
+      quiet: () => (this.paused === 'lock' || powerMonitor.getSystemIdleTime() > 120) && !this.busyNow() && !this.orders.busy && !this.studio.busy,
+      get: (k) => this.store.meta(k) || null, set: (k, v) => this.store.setMeta(k, v),
+      before: async (v) => { this.store.setMeta('volta', JSON.stringify({ at: Date.now(), from: app.getVersion(), to: v, paused: this.paused === 'user', guard: this.orders.guard.on ? this.orders.words : null })); await this.studio.halt('o Nexus foi atualizado'); await leaveRescue(rescueScript(process.execPath, process.pid)); } });
     this.queue = new TaskQueue({ onFault: (e) => this.log.error('Falha interna em uma tarefa', e),
       isFree: () => this.store.settings().freeMode, isFull: () => this.store.settings().fullControl,
       prepare: createPreparer({ store: this.store, pickedFiles: this.picked, full: () => this.store.settings().fullControl, free: () => (this.store.settings().freeMode ? { apps: this.installed, folders: [...this.folders, ...this.openDrives()] } : { apps: [], folders: [] }), platform: {
@@ -91,7 +96,8 @@ export class Controller {
       onChange: (t) => this.onTask(t),
     });
     this.orders = new Orders(resources.guardWorker, { log: this.log, queue: this.queue, stage: ui.stage, phone: () => this.central.status.phase === 'ready' && this.online, settings: () => this.store.settings(), paused: () => this.paused, apps: () => this.allApps(), folders: () => this.allFolders(), act: (op) => this.act(op, 'claude', op.op === 'terminal' || /^(screen|record|effect|input)\./.test(op.op)), show: (a, x, t, ms) => this.show(a, x, t, ms), speak: (t) => this.speak(t), changed: () => this.changed(),
-      extra: () => (this.alerts.length ? `Avisos do Claude Code: ${this.alerts.slice(0, 5).map((a) => `${a.project} (${a.kind === 'permission' ? 'pede permissão' : a.kind === 'question' ? 'fez uma pergunta' : 'terminou'})`).join(', ')}.` : '') });
+      news: () => (this.updater.status.phase === 'ready' ? this.updater.status.version : null), update: () => this.updater.now(),
+      extra: () => `Nexus ${app.getVersion()}${this.back ? `. ${this.back}` : ''}. Atualizações: ${this.store.settings().autoUpdate ? '' : 'automáticas desligadas. '}${this.updater.status.detail}${this.updater.status.phase === 'ready' && this.busyNow() ? ' Antes ela espera o que está em andamento: uma tarefa, uma aprovação ou a sessão de Programar pelo celular. Para instalar já, use nexus_atualizar.' : ''} ` + (this.alerts.length ? `Avisos do Claude Code: ${this.alerts.slice(0, 5).map((a) => `${a.project} (${a.kind === 'permission' ? 'pede permissão' : a.kind === 'question' ? 'fez uma pergunta' : 'terminou'})`).join(', ')}.` : '') });
     this.central = new Central({ folder: path.join(test ? dataDir : app.getPath('documents'), 'Nexus'), dataDir, version: app.getVersion(), hands: this.orders, log: this.log, claude: () => this.claude, refresh: () => this.refreshClaude(), full: () => this.store.settings().fullControl, online: () => this.online, get: (k) => this.store.meta(k) || null, set: (k, v) => this.store.setMeta(k, v), changed: () => this.changed(), onOrder: () => { this.orders.lastOrder = Date.now(); } });
     if (process.platform === 'win32') { this.tabs = new Tabs({ open: openTabHelper, warn: (s) => this.log.warn(s) }); if (!this.store.settings().economy) this.tabs.warm(); }
     if (process.platform === 'win32' && !this.store.meta('semeado')) {
@@ -105,7 +111,7 @@ export class Controller {
     this.countOld(); void this.refreshDrives(); this.timers.push(setInterval(() => void this.refreshApps(), 30 * 60_000));
     // A pasta de avisos também serve de sinal para o Claude Code: sem ela, o aviso não faz nada.
     this.store.setSettings({ claudeNotices: hasHooks(this.settingsFile) }); if (this.store.settings().claudeNotices) this.notices.start();
-    this.updater.start(); this.greet();
+    if (app.isPackaged && process.platform === 'win32') this.updater.start((require('electron-updater') as typeof import('electron-updater')).autoUpdater, app.getVersion()); this.greet(); this.comeBack();
     setTimeout(() => { this.booting = false; this.changed(); }, 900);
     this.log.info(`Iniciado ${app.getVersion()} em ${process.platform} ${process.arch}${native.isAdmin() ? ' como administrador' : ''}`); const nf = native.loadFailure(); if (nf) this.log.error('A ligação com o Windows não carregou: ' + nf);
   }
@@ -255,6 +261,16 @@ export class Controller {
   /** Conta o que mudou na primeira abertura depois de uma atualização. */
   private greet() { const before = this.store.meta('versao'), v = app.getVersion(); if (before === v) return; this.store.setMeta('versao', v); if (!before && !this.store.meta('visto')) return; const n = (news as { versao: string; itens: string[] }[]).find((x) => x.versao === v); if (!n) return; setTimeout(() => this.notify(`Fui atualizado para a ${v}`, n.itens[0] ?? '', 'ajustes'), 6000); }
 
+  private back = '';
+  /** Depois de uma atualização, tudo volta como estava: a pausa e a guarda. */
+  private comeBack() {
+    const raw = this.store.meta('volta'); if (!raw) return; this.store.setMeta('volta', ''); let b: { at: number; from: string; to: string; paused: boolean; guard: string | null }; try { b = JSON.parse(raw) as typeof b; } catch { return; } if (Date.now() - b.at > 30 * 60_000) return;
+    const now = app.getVersion(), at = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); this.back = now === b.from ? `A atualização para a ${b.to} falhou às ${at} e o Nexus voltou com a versão que tinha` : `Atualizado da ${b.from} para a ${now} às ${at}`; this.log.info(this.back);
+    if (b.paused) { this.setPaused(true, 'user'); return; } if (b.guard === null) return;
+    // Com o Windows na tela de senha, a guarda espera alguém entrar.
+    const words = b.guard; let busy = false; const t = setInterval(() => { if (this.orders.guard.on || this.paused === 'user') { clearInterval(t); return; } if (busy || this.paused) return; busy = true; this.orders.guardStart(words).then(() => this.log.info('A guarda voltou depois da atualização'), (e) => this.log.warn('Guarda: ' + String(e))).finally(() => { busy = false; }); }, 1500); this.timers.push(t);
+  }
+
   /** Ctrl+Alt+Espaço: larga o mouse, tira o efeito, solta a trava, encerra os comandos e salva a gravação. */
   stopAll() { this.orders.controlEnd(); for (const t of this.queue.list()) if (t.op === 'terminal' && !t.finishedAt) this.queue.cancel(t.id); void this.studio.halt('você mandou interromper'); }
   private async pick(o: Electron.OpenDialogOptions) { const p = this.ui.panel(); const r = p ? await dialog.showOpenDialog(p, o) : await dialog.showOpenDialog(o); return r.canceled ? null : r.filePaths[0] ?? null; }
@@ -282,6 +298,7 @@ export class Controller {
       this.store.setSettings(on ? { fullControl: true, freeMode: true, remoteHands: true, keepAwakeRemote: true } : { fullControl: false, fullPrivate: false });
       this.log.info(`Controle total ${on ? 'ligado' : 'desligado'}`); void this.refreshDrives(); this.syncPower(); this.ui.settingsChanged(); this.changed();
       // O privilégio é do processo inteiro: para ganhar ou largar, o Nexus reabre.
+      if (real && on !== was) this.updater.hold();
       if (real && on !== was) setTimeout(() => this.ui.relaunch(on), 700); else this.central.restart();
     },
     'folder.add': async () => { const p = await this.pick({ title: 'Escolha a pasta que o Nexus pode organizar', properties: ['openDirectory'] }); if (!p) return null; const why = blockedFolderReason(p); if (why) throw new Error(why); this.store.addFolder(p); this.changed(); return p; },
