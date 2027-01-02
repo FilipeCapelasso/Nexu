@@ -37,7 +37,7 @@ Há menos testes de unidade que antes porque a conversa e a voz saíram. Nas dua
 | Liberdade de ações e movimentos | passou no Windows | Leu arquivos fora das pastas liberadas e fez 7 passos seguidos no Bloco de Notas em 1,7 s, com atalhos, sem pedir antes |
 | Captura de tela | passou no Windows | PNG do tamanho exato da tela |
 | Gravar a tela | passou no Windows | MP4 em H.264, do tamanho exato da tela, aberto de novo e lido até o fim. No Linux, a 1600 por 1000, saíram 58 quadros por segundo. **Falta a fluidez no seu computador** |
-| Gravar o som | passou no Windows, com placa de som virtual | Um tom de 440 Hz tocado no computador foi reconhecido no arquivo, em estéreo de 48 kHz, também com o microfone junto. **Falta com as suas caixas e o seu microfone** |
+| Gravar o som | passou no Windows, com placa de som virtual | Um tom de 440 Hz tocado no computador foi reconhecido no arquivo, em estéreo de 48 kHz, também com o microfone junto. A primeira versão deixava estalos em 3 de 4 gravações com a máquina ocupada; corrigida, 4 de 4 saíram limpas. **Falta com as suas caixas e o seu microfone** |
 | Glitch, computador travado e os outros 6 efeitos | passou no Windows | Cada um cobriu a tela toda e saiu quando mandado. O *travado* difere pouco da tela real (5 em 255) |
 | Bloqueios | passou no Windows | Com a trava, o cursor não se moveu. Soltou no prazo e com Ctrl+Alt+Espaço |
 | Tirar a Conversa e a voz | passou | Painel com cinco abas; pedidos antigos são recusados e o microfone não abre |
