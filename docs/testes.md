@@ -1,6 +1,6 @@
 # Relatório de testes
 
-Versão 0.5.0, 02/01/2027. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
+Versão 0.5.1, 02/01/2027. A soma SHA-256 de cada instalador acompanha o arquivo publicado.
 
 ## Onde os testes rodaram
 
@@ -14,17 +14,27 @@ Seu computador não participou de nenhum teste.
 
 | Bateria | Linux | Windows |
 |---|---|---|
-| Tipos (TypeScript) e unidade | 117 de 117 | 117 de 117 |
+| Tipos (TypeScript) e unidade | 130 de 130 | 130 de 130 |
 | Uso principal | 12 de 12 | 11 de 11 |
-| Falhas e recuperação | 4 de 4 | 4 de 4 |
+| Falhas e recuperação | 5 de 5 | 5 de 5 |
 | Vida própria, avisos, painel | 6 de 6 | 5 de 5 |
-| Ordens do celular, controle total e guarda | 9 de 9 | 10 de 10 |
+| Ordens do celular, controle total e guarda | 10 de 10 | 11 de 11 |
 | Captura, gravação, efeitos e travas | 14 de 14, sem placa de som | 17 de 17, com placa de som virtual |
 | Menu Iniciar, abas do Claude, avisos pelo PowerShell | não se aplica | 3 de 3 |
 | Escala de tela 125 %, 150 % e 200 % | 3 de 3 | não rodou |
 | Vulnerabilidades conhecidas (`npm audit`) | 0 nos pacotes do aplicativo | |
 
 Há menos testes de unidade que antes porque a conversa e a voz saíram. Nas duas colunas o Claude Code foi trocado por um simulador; o oficial foi testado à parte. O teste do mouse real só existe no Linux, e um teste de avisos tem uma versão própria para o Windows.
+
+## O que você pediu na 0.5.1
+
+| Pedido | Situação | Prova |
+|---|---|---|
+| Procurar, baixar e instalar sozinho, sem você no computador | passou no Windows | O programa instalado achou a versão seguinte em um servidor local, baixou, instalou e reabriu como administrador em 35 s, sem clique |
+| Não ficar sem o Nexus se a instalação falhar | passou no Windows | Com um instalador quebrado de propósito, o vigia reabriu a versão anterior, como administrador, 30 s depois |
+| Guarda de volta depois de atualizar | passou no Linux e no Windows | Reaberto como se viesse de uma atualização, voltou à guarda com o mesmo aviso |
+| Retomar sozinho sem internet ou com download parado | passou com relógio simulado | Nova tentativa em 5 minutos; download parado recomeça depois de 10 |
+| “Atualiza o Nexus” pelo celular | passou em partes | A ferramenta chega ao atualizador, responde antes de fechar e instala. **Falta com o celular de verdade, incluindo ver a sessão nova aparecer** |
 
 ## O que você pediu na 0.5
 
@@ -122,7 +132,7 @@ Tempos de resposta na mesma máquina, na 0.4 e com o Claude Code simulado: conve
 
 ## Roteiro para o seu PC, cerca de 5 minutos
 
-1. Confira em Ajustes se a versão é a 0.5.0.
+1. Confira em Ajustes se a versão é a 0.5.1.
 2. Em Ferramentas, *Ligar controle total*. O Windows pergunta se você permite: responda *Sim*. O Nexus reabre sozinho.
 3. Com uma música tocando, mande do celular: “grava a tela com o som por 1 minuto”. Veja a marca vermelha no rosto e depois abra o vídeo em Vídeos, pasta Nexus.
 4. Mande “simula um glitch por 10 segundos” e depois “faz o computador travar”. Aperte Ctrl+Alt+Espaço para sair.

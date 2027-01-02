@@ -78,7 +78,7 @@ O Nexus se atualiza **sem ninguém na frente do computador**. A cada 15 minutos 
 - **Se algo falhar:** um vigia reabre o Nexus com a versão que você já tinha. Uma versão que falha 3 vezes só é tentada de novo 12 horas depois.
 - **O que ele não resolve:** computador desligado, sem internet, ou reiniciado e parado na tela de senha sem ninguém ter entrado.
 
- O repositório precisa estar público para isso funcionar. Para publicar uma versão: mude o número em `package.json`, descreva em `NOVIDADES.json` e envie para `main`. A publicação só acontece se os testes no Windows passarem, incluindo o de instalar e se atualizar.
+O repositório precisa estar público para isso funcionar. Para publicar uma versão: mude o número em `package.json`, descreva em `NOVIDADES.json` e envie para `main`. A publicação só acontece se os testes no Windows passarem, incluindo o de instalar e se atualizar.
 
 ## Custos
 
