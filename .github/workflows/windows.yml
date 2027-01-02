@@ -24,17 +24,10 @@ jobs:
       - { run: npm run typecheck, if: matrix.bateria == 'app' }
       - { run: npm test, if: matrix.bateria == 'app' }
       - run: npm run build
+      # Placa de som virtual, só nesta máquina descartável: sem ela não há som para gravar.
+      - { uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759, if: matrix.bateria == 'studio', continue-on-error: true }
       - run: npx playwright test ${{ matrix.bateria }} --grep-invert "mouse real" --reporter=line
         env: { NEXUS_FOTOS: '${{ runner.temp }}' }
-      - uses: actions/upload-artifact@v7
-        if: always() && matrix.bateria == 'studio'
-        with:
-          name: fotos-do-estudio
-          if-no-files-found: ignore
-          retention-days: 3
-          path: |
-            ${{ runner.temp }}/*.png
-            ${{ runner.temp }}/*.mp4
   instalador:
     runs-on: windows-latest
     timeout-minutes: 25

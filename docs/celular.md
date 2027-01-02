@@ -28,6 +28,10 @@ Depois disso o Nexus abre o canal sozinho ao iniciar com o Windows e o reabre qu
 - “Pesquisa em vários sites como este *(cole o link)* e separa ideias para o nosso projeto.”
 - “Acha a planilha de clientes e abre no computador.”
 - “Abre o Bloco de Notas e escreve um recado para quem estiver aí.”
+- “Grava a tela com o som por 10 minutos.” Depois: “para a gravação”.
+- “Simula um glitch por 15 segundos.” ou “Faz o computador parecer travado.”
+- “Trava o mouse por 5 minutos.”
+- “Vai para o canto de cima e faz cara de raiva.”
 - “Pode liberar o computador.”
 
 As pesquisas ficam em `Documentos\Nexus\pesquisas`.
@@ -42,8 +46,9 @@ A tabela vale com o **controle total** desligado. Com ele ligado, em Ferramentas
 | Mudar volume e música, criar pasta, minimizar e maximizar janelas | Ler, mover, renomear ou mandar arquivos para a Lixeira; fechar janelas; bloquear, reiniciar ou desligar | |
 | Abrir programas, sites, pastas e arquivos | Usar o mouse e o teclado, por até 30 minutos | Passar pela tela de senha |
 | Procurar arquivos pelo nome e organizar pastas | Terminar a guarda | Olhar ou mexer com uma janela de banco, pagamento ou senhas à vista |
+| Parar gravação, efeito ou trava; mover o rosto e mudar a expressão | Capturar ou gravar a tela e o som, mostrar efeitos, travar o mouse e o teclado | |
 | Pesquisar na web e salvar em `pesquisas` | Ler ou mudar outros arquivos | Digitar em terminal, Executar ou editor do registro |
-| Mostrar um texto na tela e falar em voz alta | | |
+| Mostrar um texto na tela | | |
 | Começar a guarda e contar tentativas | | |
 
 A proteção de bancos e senhas olha o título das janelas. É uma ajuda, não uma garantia: feche o que for sensível antes de sair.
@@ -56,7 +61,7 @@ O mouse e o teclado físicos param de funcionar. Quem mexe no mouse vê o Nexus 
 
 **Só uma ordem sua pelo celular libera:** mande “pode liberar” e toque em Permitir. Se o Nexus estiver no meio de uma espera, pode levar até 5 minutos; tocar em parar e mandar de novo é imediato.
 
-Durante a guarda, o painel some, o Nexus não atende por voz e não dá para pausar nem fechar o programa pelo computador. Por isso ela só começa com as ordens do celular prontas.
+Durante a guarda, o painel some e não dá para pausar nem fechar o programa pelo computador. Por isso ela só começa com as ordens do celular prontas.
 
 Tenha também uma senha no Windows. A guarda cuida do mouse e do teclado; quem protege os arquivos é a senha.
 

@@ -2,11 +2,14 @@
   {
     "versao": "0.5.0",
     "itens": [
-      "Controle total, em Ferramentas: ligado, o Nexus faz o que você pedir pelo celular ou pela conversa sem pedir permissão",
-      "Com o controle total ele usa o terminal e roda como administrador. O Windows pergunta uma vez só, na hora de ligar",
-      "O canal do celular funciona escondido: depois da primeira conexão, a janela preta não aparece mais",
-      "Se o Claude Code estiver antigo demais para o celular, o Nexus atualiza sozinho",
-      "Ctrl+Alt+Espaço interrompe também o que foi mandado pelo celular, e cada comando fica no Histórico"
+      "Controle total, em Ferramentas: ligado, o Nexus faz o que você pedir pelo celular sem pedir permissão, usa o terminal, mexe em qualquer pasta e roda como administrador. O Windows pergunta uma vez só, na hora de ligar",
+      "Gravação da tela e do som e captura de tela na resolução real. Os arquivos ficam em Vídeos, Músicas e Imagens, na pasta Nexus, e o rosto mostra uma marca vermelha enquanto grava",
+      "Efeitos de tela cheia: glitch, computador travado, estática, chuva de código, tela derretendo, tremor, tela preta e tela azul. Nada no computador é alterado",
+      "Trava do mouse, do teclado ou dos dois, com hora para soltar",
+      "Mais movimentos pelo celular: qualquer tecla e atalho, arrastar, segurar e vários passos de uma vez. Dá para levar o rosto a um canto e escolher a expressão",
+      "Ctrl+Alt+Espaço para tudo na hora: efeito, trava, mouse e comandos. A gravação é salva",
+      "O canal do celular funciona escondido: depois da primeira conexão, a janela preta não aparece mais. Se o Claude Code estiver antigo demais, o Nexus atualiza sozinho",
+      "Saíram a Conversa, a memória e o comando de voz. O microfone não fica mais aberto. O que você escreveu antes continua guardado até você apagar, em Ajustes"
     ]
   },
   {
