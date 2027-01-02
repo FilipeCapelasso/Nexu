@@ -24,14 +24,18 @@ test.describe('uso principal', () => {
     expect(await vis()).toBe(false);
     mouse('mousemove', a.x + Math.round(a.width / 2), a.y + Math.round(a.height * 0.45)); mouse('click', 1); await expect.poll(vis).toBe(true);
   });
-  test('conversa: transmite a resposta', async () => {
-    await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByLabel('Mensagem').fill('oi'); await r.panel.getByRole('button', { name: 'Enviar' }).click();
-    const t0 = Date.now(); await expect(r.panel.locator('.msg.claude').last()).toContainText('Olá, tudo pronto.'); if (process.env.CI) console.log(`resposta do simulador em ${Date.now() - t0} ms`);
+  test('abre no Celular, sem Conversa, memória nem microfone', async () => {
+    expect(await r.panel.locator('nav button').allTextContents()).toEqual(['Celular', 'Tarefas', 'Ferramentas', 'Histórico', 'Ajustes']); await expect(r.panel.locator('nav [aria-current]')).toHaveText('Celular'); await expect(r.panel.getByLabel('Mensagem')).toHaveCount(0);
+    for (const c of ['chat.send', 'memory.list', 'voice.install', 'voice.stream']) expect((await req(r.panel, c, {})).ok).toBe(false);
+    expect(await r.panel.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'abriu', () => 'negado'))).toBe('negado');
   });
-  test('tarefa do Claude: plano, aprovação, execução e desfazer', async () => {
+  test('o que sobrou da Conversa antiga só some quando a pessoa manda', async () => {
+    expect((await state(r.panel)).old).toBe(0); const f = path.join(r.data, 'chats-importados.json'); fs.writeFileSync(f, '[]'); expect((await req(r.panel, 'old.clear')).ok).toBe(true); expect(fs.existsSync(f)).toBe(false);
+  });
+  test('tarefa: plano, aprovação, execução e desfazer', async () => {
     for (const f of ['foto.jpg', 'nota.pdf']) fs.writeFileSync(path.join(r.box, f), f);
     await pick(r.app, r.box); await r.panel.getByRole('button', { name: 'Ferramentas' }).click(); await r.panel.getByRole('button', { name: 'Liberar uma pasta' }).click(); await expect(r.panel.locator('.item .path')).toContainText(r.box);
-    await r.panel.getByRole('button', { name: 'Conversa', exact: true }).click(); await r.panel.getByLabel('Mensagem').fill(`organize PASTA=${r.box}`); await r.panel.getByRole('button', { name: 'Enviar' }).click();
+    await req(r.panel, 'task.run', { op: 'folder.organize', path: r.box, mode: 'type' });
     const card = r.panel.getByRole('region', { name: 'Aprovação necessária' }); await expect(card).toContainText(/vai para Imagens[\\/]foto\.jpg/); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
     await expect.poll(async () => (await r.avatar.locator('#tag').textContent())).toContain('Esperando você');
     await card.getByRole('button', { name: 'Aprovar', exact: true }).click(); await expect.poll(() => files(r.box)).toEqual(['Documentos/nota.pdf', 'Imagens/foto.jpg']);
@@ -41,11 +45,6 @@ test.describe('uso principal', () => {
   test('recusar não altera nada', async () => {
     await req(r.panel, 'task.run', { op: 'folder.organize', path: r.box, mode: 'type' }); await r.panel.getByRole('button', { name: /^Tarefas/ }).click(); await r.panel.getByRole('button', { name: 'Não aprovar' }).click();
     await expect.poll(async () => (await state(r.panel)).tasks[0].status).toBe('denied'); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
-  });
-  test('injeção: operação inventada é descartada e pasta não liberada falha sem pedir aprovação', async () => {
-    const before = (await state(r.panel)).tasks.length; await req(r.panel, 'chat.send', { text: `INJECAO PASTA=${r.box}`, mode: 'auto' });
-    await expect.poll(async () => (await state(r.panel)).tasks.length).toBe(before + 1); await expect.poll(async () => (await state(r.panel)).tasks[0].status).toBe('failed');
-    expect((await state(r.panel)).tasks[0].error).toMatch(/não está liberada/); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
   });
   test('IPC: avatar não aprova nem executa; canal inexistente e dado inválido são recusados', async () => {
     expect(await r.avatar.evaluate(() => typeof (window as any).nexus + typeof (window as any).require + typeof (window as any).process)).toBe('undefinedundefinedundefined');
@@ -72,10 +71,6 @@ test.describe('uso principal', () => {
     await emit('unlock-screen'); expect((await state(r.panel)).paused).toBe(false);
     await req(r.panel, 'app.pause', true); await emit('lock-screen'); await emit('unlock-screen'); expect((await state(r.panel)).pauseReason).toBe('user'); await req(r.panel, 'app.pause', false); expect(files(r.box)).toEqual(['foto.jpg', 'nota.pdf']);
   });
-  test('memória desligada por padrão; editar, excluir', async () => {
-    expect((await req(r.panel, 'memory.save', { kind: 'preferencia', text: 'x' })).ok).toBe(false); await req(r.panel, 'settings.set', { memoryEnabled: true }); await req(r.panel, 'memory.save', { kind: 'preferencia', text: 'respostas curtas' });
-    const [m] = (await req(r.panel, 'memory.list')).value; await req(r.panel, 'memory.save', { id: m.id, kind: 'preferencia', text: 'respostas longas' }); expect((await req(r.panel, 'memory.list')).value).toMatchObject([{ id: m.id, text: 'respostas longas' }]); await req(r.panel, 'memory.delete', m.id); expect((await req(r.panel, 'memory.list')).value).toEqual([]);
-  });
   test('tamanho muda dentro dos limites', async () => { await req(r.panel, 'settings.set', { avatarSize: 400 }); await expect.poll(async () => (await bounds(r.app)).height).toBe(600); expect((await req(r.panel, 'settings.set', { avatarSize: 9999 })).ok).toBe(false); await req(r.panel, 'settings.set', { avatarSize: 260 }); });
   test('janela que cai se recupera', async () => {
     // A marca some com a janela antiga: sem ela, a resposta só pode ter vindo da janela nova.
@@ -84,9 +79,4 @@ test.describe('uso principal', () => {
     // Uma pergunta feita no instante da queda nunca é respondida; por isso cada tentativa tem prazo próprio.
     await expect.poll(() => r.app.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows().find((x) => x.isAlwaysOnTop())!.webContents; return c.isCrashed() ? 'caiu' : Promise.race([c.executeJavaScript('window.antiga ? "antiga" : String(document.documentElement.dataset.mode)').catch(() => 'sem resposta'), new Promise((ok) => setTimeout(ok, 1500, 'sem resposta'))]); }), { timeout: 15_000 }).toBe('3d');
   });
-  test('log não tem texto da conversa nem segredos', async () => {
-    await req(r.panel, 'chat.send', { text: 'minha senha: segredo123 e sk-ant-api03-XXXXXXXXXX', mode: 'talk' }); await expect.poll(async () => (await state(r.panel)).chatBusy).toBe(false);
-    const log = fs.readFileSync(path.join(r.data, 'logs/nexus.log'), 'utf8'); for (const s of ['segredo123', 'sk-ant', 'segredo@exemplo.com']) expect(log).not.toContain(s); const db = fs.readFileSync(path.join(r.data, 'nexus.db-wal')); expect(db.includes('segredo123')).toBe(false);
-  });
 });
-

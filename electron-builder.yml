@@ -4,11 +4,10 @@ directories: { output: release, buildResources: build }
 files:
   - dist/**
   - package.json
-  - '!dist/renderer/voz/**'
   - '!**/node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,android}*/**'
   # O koffi carrega arquivos de src/ e lib/: só a documentação e o código C de terceiros ficam de fora.
   - '!**/node_modules/koffi/{vendor,doc}/**'
-extraResources: [{ from: assets/voz, to: voz }, { from: dist/LICENCAS-TERCEIROS.txt, to: LICENCAS-TERCEIROS.txt }]
+extraResources: [{ from: dist/LICENCAS-TERCEIROS.txt, to: LICENCAS-TERCEIROS.txt }]
 asar: true
 electronLanguages: [pt-BR, en-US]
 electronFuses:

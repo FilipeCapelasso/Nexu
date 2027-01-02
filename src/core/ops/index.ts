@@ -24,19 +24,23 @@ export interface Platform {
   openSettings: (page: Extract<Operation, { op: 'settings.open' }>['page']) => Promise<void>;
   trash: (p: string) => Promise<void>;
   terminal: (command: string, minutes: number, signal: AbortSignal) => Promise<{ code: number | null; out: string }>;
+  capture: (op: Extract<Operation, { op: 'screen.capture' }>) => Promise<string>;
+  record: (op: Extract<Operation, { op: 'record.start' }>) => Promise<string>; recordStop: () => Promise<string>;
+  effect: (op: Extract<Operation, { op: 'effect.start' }>) => Promise<string>; effectStop: () => string;
+  lockInput: (op: Extract<Operation, { op: 'input.lock' }>) => Promise<string>; unlockInput: () => string;
 }
 export const START_APP = 'shell:AppsFolder\\';
 export const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-export interface OpsDeps { store: Store; platform: Platform; /** Programas e pastas do modo livre; vazios quando ele está desligado. */ free?: () => { apps: AppEntry[]; folders: string[] }; /** Arquivos que a pessoa escolheu na janela do sistema. */ pickedFiles: Set<string> }
+export interface OpsDeps { store: Store; platform: Platform; /** Programas e pastas do modo livre; vazios quando ele está desligado. */ free?: () => { apps: AppEntry[]; folders: string[] }; /** Controle total: qualquer pasta, programa e tipo de arquivo. */ full?: () => boolean; /** Arquivos que a pessoa escolheu na janela do sistema. */ pickedFiles: Set<string> }
 
 const plan = (title: string, target: string, impact: string, steps: Plan['steps'] = [], reversible = true): Plan => ({ title, target, impact, steps, reversible });
 
-export function createPreparer({ store, platform, pickedFiles, free = () => ({ apps: [], folders: [] }) }: OpsDeps): Preparer {
+export function createPreparer({ store, platform, pickedFiles, free = () => ({ apps: [], folders: [] }), full = () => false }: OpsDeps): Preparer {
   const appsNow = () => [...store.apps(), ...free().apps], foldersNow = () => [...store.folders(), ...free().folders];
   const allowedFolder = async (p: string) => {
     const real = await realInside(foldersNow(), p);
     if (!real) throw new Error('Essa pasta não está liberada. Libere-a em Ferramentas antes de usar.');
-    const why = blockedFolderReason(real);
+    const why = full() ? null : blockedFolderReason(real);
     if (why) throw new Error(why);
     if (!(await fs.stat(real)).isDirectory()) throw new Error('O caminho não é uma pasta.');
     return real;
@@ -45,7 +49,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
   const allowedItem = async (p: string) => {
     const real = await realInside(foldersNow(), p); if (!real) throw new Error('Não achei esse item nas pastas liberadas.');
     const roots = await Promise.all(foldersNow().map((f) => fs.realpath(f).catch(() => ''))); if (roots.some((r) => r && isInside(real, r))) throw new Error('Essa é uma pasta principal e fica onde está.');
-    const why = blockedFolderReason(path.dirname(real)); if (why) throw new Error(why); return real;
+    const why = full() ? null : blockedFolderReason(path.dirname(real)); if (why) throw new Error(why); return real;
   };
   return async (op: Operation, signal): Promise<Prepared> => {
     switch (op.op) {
@@ -58,7 +62,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
         if (!a) throw new Error('Esse programa não está liberado. Libere-o em Ferramentas.');
         // Itens do menu Iniciar vêm da lista do próprio Windows e abrem pelo Explorador, sem argumentos.
         if (a.path.startsWith(START_APP)) return { plan: plan(`Abrir ${a.name}`, 'Menu Iniciar', 'Abre o programa com as suas permissões normais.'), run: async () => { await platform.launch(a.path); return { text: `${a.name} foi aberto.` }; } };
-        const why = blockedAppReason(a.path);
+        const why = full() ? null : blockedAppReason(a.path);
         if (why) throw new Error(why);
         await fs.access(a.path).catch(() => { throw new Error(`${a.name} não foi encontrado no local salvo. Remova e adicione de novo.`); });
         return { plan: plan(`Abrir ${a.name}`, a.path, 'Abre o programa com as suas permissões normais.'), run: async () => { await platform.launch(a.path); return { text: `${a.name} foi aberto.` }; } };
@@ -68,7 +72,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
       case 'file.open': {
         const real = pickedFiles.has(op.path) ? await fs.realpath(op.path).catch(() => null) : await realInside(foldersNow(), op.path);
         if (!real) throw new Error('Só abro arquivos que você escolheu ou que estão em pastas liberadas.');
-        if (isExecutableFile(real)) throw new Error('Esse tipo de arquivo executa código e não é aberto pelo Nexus.');
+        if (!full() && isExecutableFile(real)) throw new Error('Esse tipo de arquivo executa código e não é aberto pelo Nexus.');
         if (!(await fs.stat(real)).isFile()) throw new Error('O caminho não é um arquivo.');
         return { plan: plan(`Abrir ${path.basename(real)}`, real, 'Abre no programa padrão do Windows.'), run: async () => { await platform.openFile(real); return { text: `${path.basename(real)} foi aberto.` }; } };
       }
@@ -149,6 +153,13 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
       }
       case 'file.trash': { const real = await allowedItem(op.path); return { plan: plan(`Mandar ${path.basename(real)} para a Lixeira`, real, 'Dá para restaurar pela Lixeira do Windows.'), run: async () => { await platform.trash(real); return { text: `${path.basename(real)} foi para a Lixeira.` }; } }; }
       case 'terminal': return { plan: plan(describe(op, []), op.command, 'Roda no PowerShell deste computador, sem janela.', [], false), run: async (ctx) => { const r = await platform.terminal(op.command, op.minutes, ctx.signal); return { text: `${r.code === 0 ? 'Terminou.' : `Terminou com o código ${r.code}.`}${r.out ? `\n${r.out}` : ' Sem saída.'}` }; } };
+      case 'screen.capture': return { plan: plan(describe(op, []), 'Imagens\\Nexus', 'Salva uma foto da tela neste computador.'), run: async () => ({ text: await platform.capture(op) }) };
+      case 'record.start': return { plan: plan(describe(op, []), op.what === 'screen' ? 'Vídeos\\Nexus' : 'Músicas\\Nexus', 'Grava neste computador até você mandar parar ou o prazo acabar.'), run: async () => ({ text: await platform.record(op) }) };
+      case 'record.stop': return { plan: plan(describe(op, []), 'Gravação atual', 'Para e salva.'), run: async () => ({ text: await platform.recordStop() }) };
+      case 'effect.start': return { plan: plan(describe(op, []), 'Tela deste computador', op.block ? 'Cobre a tela e trava o mouse e o teclado. Ctrl+Alt+Espaço tira.' : 'Só imagem. Ctrl+Alt+Espaço tira.'), run: async () => ({ text: await platform.effect(op) }) };
+      case 'effect.stop': return { plan: plan(describe(op, []), 'Tela deste computador', 'A tela volta ao normal.'), run: async () => ({ text: platform.effectStop() }) };
+      case 'input.lock': return { plan: plan(describe(op, []), 'Este computador', 'Solta sozinho no fim do prazo. Ctrl+Alt+Espaço solta antes.'), run: async () => ({ text: await platform.lockInput(op) }) };
+      case 'input.unlock': return { plan: plan(describe(op, []), 'Este computador', 'Libera o mouse e o teclado.'), run: async () => ({ text: platform.unlockInput() }) };
       case 'guard.start': return { plan: plan('Ficar de guarda', 'Mouse e teclado deste computador', 'Trava o mouse e o teclado até segunda ordem.'), run: async () => ({ text: await platform.startGuard() }) };
       case 'claude.open': return { plan: plan(CLAUDE[op.target], op.target === 'desktop' ? 'Claude Desktop' : 'https://claude.ai', 'Abre um programa seu. Nada é enviado.'), run: async () => ({ text: await platform.openClaude(op.target) }) };
     }
@@ -156,6 +167,7 @@ export function createPreparer({ store, platform, pickedFiles, free = () => ({ a
 }
 
 const CLAUDE = { tab: 'Ir para o Claude no navegador', chat: 'Ir para o chat do Claude', code: 'Ir para o Claude Code no navegador', desktop: 'Abrir o Claude Desktop' } as const;
+const EFFECT = { glitch: 'glitch', freeze: 'tela travada', static: 'estática', matrix: 'chuva de código', melt: 'tela derretendo', shake: 'tremor', black: 'tela preta', blue: 'tela azul' } as const;
 export function describe(op: Operation, apps: AppEntry[]): string {
   switch (op.op) {
     case 'apps.list': return 'Listar programas liberados';
@@ -179,6 +191,13 @@ export function describe(op: Operation, apps: AppEntry[]): string {
     case 'folder.create': return `Criar a pasta ${op.name}`;
     case 'file.move': return `${op.copy ? 'Copiar' : 'Mover'} ${path.basename(op.from)}`;
     case 'terminal': { const c = op.command.replace(/\s+/g, ' '); return `Terminal: ${c.length > 160 ? c.slice(0, 159) + '…' : c}`; }
+    case 'screen.capture': return op.window ? `Capturar a janela ${op.window}` : 'Capturar a tela';
+    case 'record.start': return op.what === 'screen' ? 'Gravar a tela' : 'Gravar o som';
+    case 'record.stop': return 'Parar a gravação';
+    case 'effect.start': return `Efeito: ${EFFECT[op.kind]}`;
+    case 'effect.stop': return 'Tirar o efeito da tela';
+    case 'input.lock': return `Travar ${{ keyboard: 'o teclado', mouse: 'o mouse', both: 'o mouse e o teclado' }[op.what]}`;
+    case 'input.unlock': return 'Liberar o mouse e o teclado';
     case 'file.trash': return `Mandar ${path.basename(op.path)} para a Lixeira`;
   }
 }

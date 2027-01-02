@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { bateria: [app, resilience, life, windows, orders] }
+      matrix: { bateria: [app, resilience, life, windows, orders, studio] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,6 +26,15 @@ jobs:
       - run: npm run build
       - run: npx playwright test ${{ matrix.bateria }} --grep-invert "mouse real" --reporter=line
         env: { NEXUS_FOTOS: '${{ runner.temp }}' }
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.bateria == 'studio'
+        with:
+          name: fotos-do-estudio
+          if-no-files-found: ignore
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/*.mp4
   instalador:
     runs-on: windows-latest
     timeout-minutes: 25

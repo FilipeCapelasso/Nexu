@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { TMP } from '../fixtures/base';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -19,7 +20,7 @@ beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(TMP, 'nexus-')); box = path.join(dir, 'caixa'); outside = path.join(dir, 'fora');
   await fs.mkdir(box); await fs.mkdir(outside);
   store = new Store(path.join(dir, 'n.db')); store.addFolder(box);
-  platform = { launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), startGuard: vi.fn(async () => 'ok'), openUrl: vi.fn(async () => {}), openClaude: vi.fn(async () => 'ok'), closeWindows: vi.fn(async (t) => (t === 'Bloco' ? ['Bloco'] : [])), showWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), media: vi.fn(async () => {}), power: vi.fn(async () => {}), openSettings: vi.fn(async () => {}), terminal: vi.fn(async () => ({ code: 0, out: 'oi' })), trash: vi.fn(async () => {}) };
+  platform = { capture: vi.fn(async () => 'ok'), record: vi.fn(async () => 'ok'), recordStop: vi.fn(async () => 'ok'), effect: vi.fn(async () => 'ok'), effectStop: vi.fn(() => 'ok'), lockInput: vi.fn(async () => 'ok'), unlockInput: vi.fn(() => 'ok'), launch: vi.fn(async () => {}), openFile: vi.fn(async () => {}), listWindows: vi.fn(async () => [{ title: 'Bloco', app: 'notepad.exe' }]), focusWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), startGuard: vi.fn(async () => 'ok'), openUrl: vi.fn(async () => {}), openClaude: vi.fn(async () => 'ok'), closeWindows: vi.fn(async (t) => (t === 'Bloco' ? ['Bloco'] : [])), showWindow: vi.fn(async (t) => (t === 'Bloco' ? 'Bloco' : null)), media: vi.fn(async () => {}), power: vi.fn(async () => {}), openSettings: vi.fn(async () => {}), terminal: vi.fn(async () => ({ code: 0, out: 'oi' })), trash: vi.fn(async () => {}) };
   picked = new Set(); paused = false; seen = []; answer = async () => true; approve = vi.fn((t, s) => answer(t, s));
 });
 afterEach(async () => { store.close(); await fs.rm(dir, { recursive: true, force: true }); });
@@ -105,11 +106,21 @@ describe('ações novas da conversa', () => {
     const fast = q.submit({ op: 'claude.open', target: 'tab' }, 'user', 'clique', true); expect((await q.wait(fast.id)!).status).toBe('done'); expect(q.get(slow.id)!.status).toBe('running'); free(); expect((await q.wait(slow.id)!).status).toBe('done');
   });
 });
+describe('controle total e estúdio', () => {
+  it('com ele, qualquer pasta e qualquer arquivo valem; sem ele, só o liberado', async () => {
+    const f = path.join(outside, 'rodar.bat'); await fs.writeFile(f, 'x'); let full = false; const q = new TaskQueue({ prepare: createPreparer({ store, platform, pickedFiles: picked, full: () => full, free: () => ({ apps: [], folders: full ? [dir] : [] }) }), approve: approve as any, isPaused: () => false, isFree: () => true, onChange: () => {} });
+    expect((await go(q, { op: 'file.open', path: f })).status).toBe('failed'); full = true; expect((await go(q, { op: 'file.open', path: f })).status).toBe('done'); expect(platform.openFile).toHaveBeenCalledWith(await fs.realpath(f));
+  });
+  it('gravar espera aprovação quando o Claude pede sem o modo livre; parar não', async () => {
+    const q = mk(); await go(q, { op: 'record.start', what: 'screen', sound: 'pc', minutes: 1, monitor: 1, face: false }, 'claude'); expect(approve).toHaveBeenCalledTimes(1); for (const op of ['record.stop', 'effect.stop', 'input.unlock']) expect((await go(q, { op }, 'claude')).status).toBe('done'); expect(approve).toHaveBeenCalledTimes(1);
+  });
+});
 describe('armazenamento', () => {
   it('persiste, remove segredos, exporta e sobrevive a reinício', () => {
-    store.setSettings({ economy: true }); store.saveMemory({ kind: 'preferencia', text: 'senha: abc123 e gosto de listas' });
-    store.close(); store = new Store(path.join(dir, 'n.db'));
-    expect(store.settings().economy).toBe(true); expect(store.memory()[0]!.text).not.toContain('abc123'); expect(store.exportAll().folders).toEqual([box]);
-    store.clearMemory(); expect(store.memory()).toEqual([]);
+    store.setSettings({ economy: true }); store.close(); store = new Store(path.join(dir, 'n.db')); expect(store.settings().economy).toBe(true); expect(store.exportAll().folders).toEqual([box]);
+  });
+  it('a Conversa antiga continua exportável até a pessoa apagar', () => {
+    const db = new DatabaseSync(path.join(dir, 'n.db')); db.exec("INSERT INTO chat VALUES('a','user','oi',1); INSERT INTO memory VALUES('b','preferencia','listas',2); INSERT INTO settings VALUES('wakeWord','true')"); db.close();
+    expect(store.oldCount()).toBe(2); expect(store.settings()).not.toHaveProperty('wakeWord'); expect(store.exportAll()).toMatchObject({ chat: [{ text: 'oi' }], memory: [{ text: 'listas' }] }); store.clearOld(); expect(store.oldCount()).toBe(0);
   });
 });

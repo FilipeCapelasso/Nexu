@@ -7,6 +7,8 @@ const port = (process as any).parentPort as { postMessage(m: unknown): void; on(
 /** Marca das ações do próprio Nexus, para uma ordem do celular funcionar durante a guarda. */
 const OURS = 0x4e585553;
 const strict = process.argv.includes('--tudo');
+/** Trava com hora para acabar: pode valer só para um dos dois, e Ctrl+Alt+Espaço solta. Na guarda nada disso existe. */
+const onlyKeys = process.argv.includes('--so-teclado'), onlyMouse = process.argv.includes('--so-mouse'), exit = process.argv.includes('--saida');
 let beat = Date.now(), lastSent = { key: 0, mouse: 0 }; const quit = () => process.exit(0);
 port.on('message', ({ data }) => { if (data.type === 'beat') beat = Date.now(); else quit(); });
 const tried = (what: 'key' | 'mouse', always = false) => { const now = Date.now(); if (!always && now - lastSent[what] < 150) return; lastSent[what] = now; port.postMessage({ type: 'try', what }); };
@@ -26,7 +28,7 @@ function hold() {
       const [vk, , flags, , extra] = koffi.decode(l, Six) as number[];
       if (!pass((flags! & 0x10) !== 0, extra!)) {
         // Uma tecla que já estava apertada quando a guarda começou precisa subir, senão ficaria presa.
-        if (flags! & 0x80) { if (down.delete(vk!)) return 1; } else { const again = down.has(vk!); down.add(vk!); if (!again) tried('key'); return 1; }
+        if (flags! & 0x80) { if (down.delete(vk!)) return 1; } else { const again = down.has(vk!); down.add(vk!); if (exit && vk === 32 && [17, 162, 163].some((k) => down.has(k)) && [18, 164, 165].some((k) => down.has(k))) port.postMessage({ type: 'out' }); if (!again) tried('key'); return 1; }
       }
     } catch { /* na dúvida, bloqueia */ return 1; }
     return Next(null, code, w, l);
@@ -43,16 +45,17 @@ function hold() {
     } catch { return 1; }
     return Next(null, code, w, l);
   }, koffi.pointer(Hook));
-  let hooks = [Set_(13, key, mod, 0), Set_(14, mouse, mod, 0)], since = Date.now();
+  const set = () => [onlyMouse ? null : Set_(13, key, mod, 0), onlyKeys ? null : Set_(14, mouse, mod, 0)];
+  let hooks = set(), since = Date.now();
   // O novo entra antes de o velho sair: não há instante destravado.
-  const renew = () => { const n = [Set_(13, key, mod, 0), Set_(14, mouse, mod, 0)]; hooks = hooks.map((h, i) => { if (!n[i]) return h; if (h) Unset(h); return n[i]; }); since = Date.now(); };
-  if (!hooks[0] || !hooks[1]) { port.postMessage({ type: 'failed', error: 'O Windows não deixou travar o mouse e o teclado.' }); setTimeout(quit, 200); return; }
+  const renew = () => { const n = set(); hooks = hooks.map((h, i) => { if (!n[i]) return h; if (h) Unset(h); return n[i]; }); since = Date.now(); };
+  if ((!onlyMouse && !hooks[0]) || (!onlyKeys && !hooks[1])) { port.postMessage({ type: 'failed', error: 'O Windows não deixou travar o mouse e o teclado.' }); setTimeout(quit, 200); return; }
   port.postMessage({ type: 'ready' }); const msg = new Uint8Array(64);
   // Os ganchos só são atendidos enquanto este laço pede mensagens; as pausas curtas deixam o Node cuidar do resto.
   let turn = Date.now();
   const pump = () => { const now = Date.now(); if (now - turn > 4000) beat = now; /* o computador dormiu */ turn = now; if (now - beat > 12_000) quit(); Wait(0, null, false, 20, 0x04ff); for (let i = 0; i < 200 && Peek(msg, null, 0, 0, 1); i++) { /* só esvazia */ } if (now - since > 1000) renew(); setImmediate(pump); }; pump();
 }
 /** Fora do Windows só existe nos testes: um arquivo faz o papel de alguém mexendo. */
-function pretend(file: string) { port.postMessage({ type: 'ready' }); setInterval(() => { if (Date.now() - beat > 12_000) quit(); try { const t = fs.readFileSync(file, 'utf8').trim(); if (t === 'key' || t === 'mouse') { fs.writeFileSync(file, ''); tried(t, true); } } catch { /* ainda não existe */ } }, 60); }
+function pretend(file: string) { port.postMessage({ type: 'ready' }); setInterval(() => { if (Date.now() - beat > 12_000) quit(); try { const t = fs.readFileSync(file, 'utf8').trim(); if (t === 'key' || t === 'mouse') { fs.writeFileSync(file, ''); tried(t, true); } else if (t === 'out' && exit) { fs.writeFileSync(file, ''); port.postMessage({ type: 'out' }); } } catch { /* ainda não existe */ } }, 60); }
 try { if (process.platform === 'win32') hold(); else if (process.env.NEXUS_TEST_GUARD) pretend(process.env.NEXUS_TEST_GUARD); else throw new Error('A guarda funciona somente no Windows.'); }
 catch (e) { port.postMessage({ type: 'failed', error: e instanceof Error ? e.message : String(e) }); setTimeout(quit, 200); }

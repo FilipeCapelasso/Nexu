@@ -15,7 +15,7 @@
     ; Sem esta pasta, os avisos configurados no Claude Code deixam de fazer qualquer coisa.
     RMDir /r "$LOCALAPPDATA\ClaudeNexus\avisos"
     ; Em modo silencioso a resposta é NÃO: os dados ficam.
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Apagar também seus dados do Claude Nexus (ajustes, histórico, memória e módulo de voz)?" /SD IDNO IDNO nexus_manter
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Apagar também seus dados do Claude Nexus (ajustes e histórico)?" /SD IDNO IDNO nexus_manter
     RMDir /r "$LOCALAPPDATA\ClaudeNexus"
     nexus_manter:
   ${endIf}

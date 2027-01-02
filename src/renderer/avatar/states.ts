@@ -48,4 +48,6 @@ export const ACTS: Record<Exclude<Activity, 'none'>, Partial<Look>> = {
   dance: only('animado', { happy: 0.9 }),
   guard: { open: 0.74, slant: 0.5, brow: -0.2, frown: 0.6, smile: -0.25, skew: 0, mouthW: 0.36, focus: 0.7, crown: 0.6, power: 1.2, pulse: 0.5, spin: 1.5, gaze: 'prop' },
   hold: only('raiva', { gaze: 'prop' }),
+  // A pedido: a expressão pura, olhando para a pessoa.
+  rage: only('raiva', { gaze: 'user' }), cheer: only('animado'), focus: only('trabalhando', { gaze: 'cursor' }), calm: only('neutro'),
 };

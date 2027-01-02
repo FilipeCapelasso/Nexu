@@ -17,9 +17,13 @@ export class LifeEngine {
   /** As telas de luz abrem para o lado com mais espaço. */
   private side() { const w = this.d.window(); if (!w) return -1; const b = w.getBounds(), a = screen.getDisplayMatching(b).workArea; return b.x + b.width / 2 > a.x + a.width / 2 ? -1 : 1; }
   /** Interrompe tudo e assume a posição atual, por exemplo quando a pessoa arrasta o avatar. */
-  release() { if (this.guarding) return; this.halt(); this.away = false; this.until = 0; this.set({ act: 'none', vx: 0, vy: 0 }); }
-  /** Chamaram pelo nome: fica onde está e presta atenção. */
-  attend() { if (this.guarding) return; this.halt(); this.until = Date.now() + 8000; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); }
+  release() { if (this.guarding) return; this.directed = 0; this.halt(); this.away = false; this.until = 0; this.set({ act: 'none', vx: 0, vy: 0 }); }
+  private directed = 0;
+  /** A pessoa mandou: vai até o lugar, faz a cara pedida e segura por um tempo. O lugar passa a ser a casa dele. */
+  pose(act: Activity, ms: number, to?: Pt, arrived: () => void = () => {}) {
+    if (this.guarding) return; const show = () => { arrived(); this.away = false; this.home = false; this.directed = Date.now() + ms; this.set({ act, vx: 0, vy: 0, side: this.side() }); this.until = this.directed; };
+    this.halt(); this.directed = Date.now() + 8000; if (to) this.goTo(to, show, 1.6); else show();
+  }
   private guarding = false; private holdUntil = 0; private rounds = 0;
   /** De guarda, a vida própria para: ele fica no posto, faz ronda e corre quando alguém mexe. */
   guard(on: boolean) { this.halt(); this.home = false; this.guarding = on; this.holdUntil = 0; this.away = true; if (on) { this.rounds = Date.now() + 9000; this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() }); } else this.goHome(); }
@@ -38,6 +42,7 @@ export class LifeEngine {
       if (this.fly || now < this.holdUntil || (this.life.act !== 'hold' && (now < this.rounds || !this.d.canFly()))) return; this.rounds = now + 14_000 + Math.random() * 10_000;
       this.goTo(this.spot(), () => this.set({ act: 'guard', vx: 0, vy: 0, side: this.side() })); return;
     }
+    if (now < this.directed) return; if (this.directed) { this.directed = 0; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); }
     const idle = this.d.idle(), ok = this.d.allowed();
     if (ok && this.d.occupied()) { this.halt(); this.home = false; this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); return; }
     if (!ok) { if (this.away) { if (!this.fly || !this.home) this.goHome(); } else if (this.life.act !== 'none') { this.halt(); this.set({ act: 'none', vx: 0, vy: 0, side: this.side() }); } else this.set({ side: this.side() }); return; }

@@ -5,7 +5,7 @@ export const AVATAR_STATES = ['starting','idle','listening','thinking','working'
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
 /** O que o avatar está fazendo com as mãos: por conta própria ou executando um pedido. */
-export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'bored', 'wave', 'dance', 'guard', 'hold'] as const;
+export const ACTIVITIES = ['none', 'fly', 'screen', 'tabs', 'search', 'files', 'sleep', 'bored', 'wave', 'dance', 'guard', 'hold', 'rage', 'cheer', 'focus', 'calm'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 export interface Life { act: Activity; /** velocidade na tela, de -1 a 1 */ vx: number; vy: number; /** lado em que as telas de luz aparecem */ side: number; text: string }
 
@@ -17,9 +17,12 @@ export const WINDOW_STATES = ['minimize', 'maximize', 'restore'] as const;
 export const MEDIA_KEYS = ['up', 'down', 'mute', 'play', 'next', 'previous'] as const;
 export const POWER_ACTIONS = ['lock', 'sleep', 'shutdown', 'restart', 'cancel'] as const;
 export const SETTINGS_PAGES = ['inicio', 'wifi', 'bluetooth', 'som', 'tela', 'energia', 'aplicativos', 'papel_de_parede', 'atualizacao', 'impressoras', 'idioma', 'data_hora', 'privacidade', 'armazenamento', 'mouse', 'notificacoes'] as const;
+/** Efeitos que cobrem a tela. Nenhum altera o computador: tudo volta quando o efeito termina. */
+export const EFFECTS = ['glitch', 'freeze', 'static', 'matrix', 'melt', 'shake', 'black', 'blue'] as const;
+export type Effect = (typeof EFFECTS)[number];
 export const DOC_EXTENSIONS = ['md', 'txt', 'html', 'csv'] as const;
 
-/** Operações que existem. Não há shell, script nem comando livre. */
+/** Operações que existem. Comando livre, só o terminal, e só com o controle total. */
 export const OperationSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('apps.list') }),
   z.strictObject({ op: z.literal('app.open'), appId: id }),
@@ -50,6 +53,15 @@ export const OperationSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('file.move'), from: absPath, folder: absPath, name: z.string().min(1).max(200), copy: z.boolean() }),
   /** Vai para a Lixeira do Windows, de onde dá para restaurar. */
   z.strictObject({ op: z.literal('file.trash'), path: absPath }),
+  /** Salva a tela em PNG, pixel por pixel. monitor 0: todos, um arquivo para cada. */
+  z.strictObject({ op: z.literal('screen.capture'), monitor: z.number().int().min(0).max(8), window: z.string().trim().min(2).max(120).optional(), face: z.boolean() }),
+  z.strictObject({ op: z.literal('record.start'), what: z.enum(['screen', 'audio']), sound: z.enum(['pc', 'mic', 'both', 'none']), minutes: z.number().min(0.05).max(240), monitor: z.number().int().min(1).max(8), face: z.boolean() }),
+  z.strictObject({ op: z.literal('record.stop') }),
+  z.strictObject({ op: z.literal('effect.start'), kind: z.enum(EFFECTS), seconds: z.number().min(1).max(3600), strength: z.number().min(1).max(10), block: z.boolean(), noise: z.boolean() }),
+  z.strictObject({ op: z.literal('effect.stop') }),
+  /** Trava com hora para acabar. Ctrl+Alt+Espaço solta. Diferente da guarda, que só o celular termina. */
+  z.strictObject({ op: z.literal('input.lock'), what: z.enum(['keyboard', 'mouse', 'both']), minutes: z.number().min(0.05).max(60) }),
+  z.strictObject({ op: z.literal('input.unlock') }),
   /** Só existe com o controle total ligado. */
   z.strictObject({ op: z.literal('terminal'), command: z.string().trim().min(1).max(8000), minutes: z.number().min(0.05).max(30) }),
 ]);
@@ -63,7 +75,6 @@ export const SettingsSchema = z.strictObject({
   economy: z.boolean(),
   motion: z.enum(['system', 'reduced', 'full']),
   avatarSize: z.number().int().min(140).max(520),
-  memoryEnabled: z.boolean(),
   contextEnabled: z.boolean(),
   speakReplies: z.boolean(),
   notifications: z.boolean(),
@@ -72,7 +83,6 @@ export const SettingsSchema = z.strictObject({
   /** Todos os programas e pastas pessoais liberados, sem pedir aprovação. */
   freeMode: z.boolean(),
   livingMode: z.boolean(),
-  wakeWord: z.boolean(),
   claudeNotices: z.boolean(),
   autoUpdate: z.boolean(),
   /** Receber ordens do celular pelo Remote Control oficial. */
@@ -87,8 +97,8 @@ export const SettingsSchema = z.strictObject({
 export type Settings = z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   clickAction: 'panel', alwaysOnTop: true, autoStart: false, economy: false, motion: 'system', avatarSize: 260,
-  memoryEnabled: false, contextEnabled: false, speakReplies: false, notifications: true, keepAwakeRemote: false, theme: 'system',
-  freeMode: true, livingMode: true, wakeWord: false, claudeNotices: false, autoUpdate: true, remoteOrders: false, remoteHands: true, fullControl: false, fullPrivate: false,
+  contextEnabled: false, speakReplies: false, notifications: true, keepAwakeRemote: false, theme: 'system',
+  freeMode: true, livingMode: true, claudeNotices: false, autoUpdate: true, remoteOrders: false, remoteHands: true, fullControl: false, fullPrivate: false,
 };
 
 export type Risk = 'low' | 'medium' | 'high';
@@ -102,9 +112,7 @@ export interface TaskView {
   undoId: string | null;
 }
 export interface AppEntry { id: string; name: string; path: string }
-export interface MemoryItem { id: string; kind: 'preferencia' | 'resumo'; text: string; createdAt: number }
 export interface Routine { id: string; name: string; operation: Operation; createdAt: number }
-export interface ChatMessage { id: string; role: 'user' | 'claude' | 'system'; text: string; at: number; taskIds?: string[] }
 export interface ClaudeStatus {
   installed: boolean; version: string | null; path: string | null;
   loggedIn: boolean | null; desktop: boolean; detail: string;
@@ -113,17 +121,18 @@ export interface RemoteStatus { running: boolean; folder: string | null; started
 /** Canal de ordens do celular. waiting: o console abriu e ainda falta a pessoa responder a algo nele. */
 export interface CentralStatus { phase: 'off' | 'starting' | 'waiting' | 'ready' | 'error'; note: string; folder: string; lastOrder: number | null; /** O canal roda sem janela. */ hidden: boolean }
 export interface GuardStatus { on: boolean; /** Segundos até começar, quando pedida neste computador. */ countdown: number; since: number | null; by: 'phone' | 'here'; keys: number; mouse: number }
-export interface VoiceStatus { installed: boolean; installing: boolean; progress: number; error: string | null; sizeMb: number }
-export interface WakeStatus { on: boolean; hearing: boolean; error: string | null }
+export interface StudioStatus {
+  recording: { what: 'screen' | 'audio'; sound: string; since: number; until: number; file: string; note: string } | null;
+  effect: { kind: Effect; until: number } | null; lock: { what: 'keyboard' | 'mouse' | 'both'; until: number } | null;
+}
 export interface UpdateStatus { phase: 'off' | 'idle' | 'checking' | 'downloading' | 'ready' | 'error'; version: string | null; progress: number; detail: string }
 /** Aviso vindo de uma sessão do Claude Code deste computador. */
 export interface Alert { id: string; kind: 'permission' | 'question' | 'done'; session: string; project: string; what: string; at: number }
-export interface Current { kind: 'code' | 'new'; title: string }
 export interface AppState {
   version: string; avatar: AvatarState; avatarDetail: string; paused: boolean; pauseReason: 'user' | 'lock' | null; online: boolean;
   settings: Settings; tasks: TaskView[]; apps: AppEntry[]; folders: string[]; routines: Routine[];
-  claude: ClaudeStatus; remote: RemoteStatus; central: CentralStatus; guard: GuardStatus; /** Até quando o celular está usando o mouse e o teclado. */ control: number | null; voice: VoiceStatus; context: string | null; platform: string; chatBusy: boolean;
-  activity: Activity; activityText: string; wake: WakeStatus; update: UpdateStatus; alerts: Alert[]; current: Current | null; known: { code: number; chat: number }; setupDone: boolean; ownFolders: string[]; /** Rodando como administrador. */ admin: boolean;
+  claude: ClaudeStatus; remote: RemoteStatus; central: CentralStatus; guard: GuardStatus; /** Até quando o celular está usando o mouse e o teclado. */ control: number | null; studio: StudioStatus; context: string | null; platform: string;
+  activity: Activity; activityText: string; update: UpdateStatus; alerts: Alert[]; /** Mensagens e memórias da antiga Conversa ainda guardadas. */ old: number; setupDone: boolean; ownFolders: string[]; /** Rodando como administrador. */ admin: boolean;
 }
 
 /** canal -> esquema da entrada. Canal fora desta tabela não existe. */
@@ -132,9 +141,8 @@ export const REQUESTS = {
   'task.run': OperationSchema,
   'task.cancel': id,
   'approval.answer': z.strictObject({ taskId: id, approve: z.boolean() }),
-  'chat.send': z.strictObject({ text: z.string().trim().min(1).max(20_000), mode: z.enum(['auto', 'talk']) }),
-  'chat.stop': z.undefined(),
-  'chat.reset': z.undefined(),
+  /** O mesmo que Ctrl+Alt+Espaço. */
+  'stop.all': z.undefined(),
   'history.list': z.undefined(),
   'history.clear': z.undefined(),
   'settings.set': SettingsSchema.omit({ fullControl: true }).partial(),
@@ -144,10 +152,6 @@ export const REQUESTS = {
   'app.add': z.undefined(),
   'app.remove': id,
   'file.pickOpen': z.undefined(),
-  'memory.list': z.undefined(),
-  'memory.save': z.strictObject({ id: id.optional(), kind: z.enum(['preferencia', 'resumo']), text: z.string().trim().min(1).max(2000) }),
-  'memory.delete': id,
-  'memory.clear': z.undefined(),
   'data.export': z.undefined(),
   'routine.save': z.strictObject({ name: z.string().trim().min(1).max(60), operation: OperationSchema }),
   'routine.delete': id,
@@ -158,23 +162,15 @@ export const REQUESTS = {
   'central.set': z.boolean(),
   'central.show': z.undefined(),
   'guard.cancel': z.undefined(),
-  'voice.install': z.undefined(),
-  'voice.cancel': z.undefined(),
-  'voice.remove': z.undefined(),
-  'voice.transcribe': z.strictObject({ sampleRate: z.number().int().min(8000).max(96000), samples: z.instanceof(Float32Array).refine((a) => a.length > 0 && a.length <= 96000 * 60, 'áudio longo demais') }),
   'app.pause': z.boolean(),
   'setup.all': z.undefined(),
   'setup.skip': z.undefined(),
-  'voice.stream': z.custom<Float32Array>((a) => a instanceof Float32Array && a.length > 0 && a.length <= 16000, 'trecho inválido'),
-  'voice.failed': z.string().max(300),
   'update.check': z.undefined(),
   'update.install': z.undefined(),
-  'chats.import': z.undefined(),
-  'chats.forget': z.undefined(),
+  'old.clear': z.undefined(),
   'alert.open': id,
   'alert.clear': z.undefined(),
   'link.open': z.enum(['claude-code', 'claude-desktop', 'remote-docs', 'mobile']),
-  'ui.listening': z.boolean(),
   'ui.speaking': z.strictObject({ on: z.boolean(), viseme: z.enum(['rest', 'a', 'e', 'o', 'm']) }),
 } as const;
 export type RequestName = keyof typeof REQUESTS;
@@ -185,11 +181,7 @@ export const AVATAR_CHANNELS = ['state.get'] as const satisfies readonly Request
 
 export type Pushed =
   | { type: 'state'; state: AppState }
-  | { type: 'chat.delta'; id: string; text: string }
-  | { type: 'chat.message'; message: ChatMessage; speak: boolean }
-  | { type: 'chat.cleared' }
   | { type: 'speak'; text: string }
-  | { type: 'chime'; on: boolean }
   | { type: 'viseme'; on: boolean; viseme: 'rest' | 'a' | 'e' | 'o' | 'm' }
   | { type: 'navigate'; section: string };
 

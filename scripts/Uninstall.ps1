@@ -2,7 +2,7 @@
 .SYNOPSIS
   Remove o Claude Nexus deste usuário: aplicativo, atalhos e inicialização automática. Seus dados ficam, a menos que você peça.
 .PARAMETER ApagarDados
-  Apaga também ajustes, histórico, memória e módulo de voz, depois de confirmar.
+  Apaga também ajustes e histórico, depois de confirmar.
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')] param([switch]$ApagarDados)
 Set-StrictMode -Version 2

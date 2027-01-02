@@ -15,9 +15,9 @@ $dir = Split-Path ($dir -replace '^"([^"]+)".*$', '$1')
 $exe = Join-Path $dir 'Claude Nexus.exe'
 if (-not (Test-Path $exe)) { throw "Nao instalou em $dir" }
 function Get-Installed { (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion }
-# As pecas nativas e a voz so sao conferidas de verdade no aplicativo empacotado.
+# As pecas nativas so sao conferidas de verdade no aplicativo empacotado.
 $dados = Join-Path $env:LOCALAPPDATA 'ClaudeNexus'
-$auto = Start-Process $exe -ArgumentList '--autoteste', '--com-voz', '--com-admin' -PassThru
+$auto = Start-Process $exe -ArgumentList '--autoteste', '--com-admin' -PassThru
 if (-not $auto.WaitForExit(300000)) { $auto.Kill(); throw 'O autoteste nao terminou.' }
 $r = Get-Content (Join-Path $dados 'autoteste.json') -Raw -Encoding utf8; Write-Host $r
 if (-not ($r | ConvertFrom-Json).ok) { throw 'O aplicativo instalado falhou no autoteste.' }

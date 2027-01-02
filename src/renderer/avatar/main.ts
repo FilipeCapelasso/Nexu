@@ -6,6 +6,7 @@ interface Bridge { state(): Promise<{ ok: true; value: AppState } | { ok: false 
 declare const nexusAvatar: Bridge;
 const LABEL: Record<AvatarState, string> = { starting: 'Iniciando', idle: '', listening: 'Ouvindo', thinking: 'Pensando', working: 'Trabalhando', approval: 'Esperando você', done: 'Concluído', error: 'Não deu certo', offline: 'Sem internet', paused: 'Pausado' };
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const rec = $('#rec'); let tick = 0;
 const tag = $('#tag'), title = $('#tag b'), detail = $('#tag span');
 let scene: AvatarScene | null = null, flat: FlatFace | null = null, last: AppState | null = null, life: Life = { act: 'none', vx: 0, vy: 0, side: -1, text: '' };
 const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,7 +15,7 @@ function apply(s: AppState) {
   last = s; scene?.setState(s.avatar, s.activity, s.activityText); flat?.set(s.avatar, s.activity !== 'none' ? s.activity : s.avatar === 'idle' ? life.act : 'none');
   if (scene) { const reduced = s.settings.motion === 'reduced' || (s.settings.motion === 'system' && media.matches); scene.reduced = reduced; if (scene.economy !== s.settings.economy) { scene.economy = s.settings.economy; scene.resize(); } }
   const app = s.context && s.avatar === 'idle' ? `Em uso: ${s.context}` : ''; const main = app || LABEL[s.avatar];
-  document.documentElement.dataset.ear = s.wake.on && !s.paused ? (s.wake.hearing ? 'hearing' : 'on') : 'off';
+  const r = s.studio.recording; rec.hidden = !r; clearInterval(tick); if (r) { const show = () => { const t = Math.max(0, Math.floor((Date.now() - r.since) / 1000)); rec.querySelector('b')!.textContent = `${r.what === 'screen' ? 'Gravando' : 'Gravando som'} ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }; show(); tick = window.setInterval(show, 1000); }
   tag.hidden = !main; tag.dataset.state = s.avatar; title.textContent = main;
   detail.textContent = ['working', 'approval', 'done', 'error'].includes(s.avatar) && s.avatarDetail !== main && s.avatar !== 'approval' ? s.avatarDetail.replace(/^Concluído: /, '') : '';
   if (s.avatar === 'approval') detail.textContent = s.tasks.find((t) => t.status === 'approval')?.title ?? '';

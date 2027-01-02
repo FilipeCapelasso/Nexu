@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+.hide, .hide * { cursor: none; }
+#blue { position: fixed; inset: 0; background: #0078d7; color: #fff; font-family: 'Segoe UI', sans-serif; font-weight: 300; padding: 14vh 12vw; }
+#blue[hidden] { display: none; }
+#blue .face { font-size: 18vh; margin: 0 0 3vh; line-height: 1; }
+#blue p { font-size: 3.1vh; line-height: 1.45; max-width: 60vw; margin: 0 0 3vh; }
+#blue b { font-weight: 300; }

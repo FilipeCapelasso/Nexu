@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_SETTINGS, OperationSchema, SettingsSchema, type AppEntry, type ChatMessage, type MemoryItem, type Routine, type Settings, type TaskView } from '../shared/contract';
+import { DEFAULT_SETTINGS, OperationSchema, SettingsSchema, type AppEntry, type Routine, type Settings, type TaskView } from '../shared/contract';
 import { redact } from './redact';
 
 export interface Move { from: string; to: string }
@@ -74,13 +74,6 @@ export class Store {
   }
   clearHistory() { this.run('DELETE FROM history'); }
 
-  memory() { return this.all<MemoryItem>('SELECT id,kind,text,at AS createdAt FROM memory ORDER BY at DESC'); }
-  saveMemory(m: { id?: string; kind: MemoryItem['kind']; text: string }) {
-    this.run('INSERT INTO memory VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,text=excluded.text', m.id ?? randomUUID(), m.kind, redact(m.text), Date.now());
-  }
-  deleteMemory(id: string) { this.run('DELETE FROM memory WHERE id=?', id); }
-  clearMemory() { this.run('DELETE FROM memory'); }
-
   routines(): Routine[] {
     return this.all<{ id: string; name: string; operation: string; at: number }>('SELECT * FROM routines ORDER BY name').flatMap((r) => {
       const op = OperationSchema.safeParse(JSON.parse(r.operation));
@@ -99,11 +92,13 @@ export class Store {
   }
   markUndone(id: string) { this.run('UPDATE journals SET undone=1 WHERE id=?', id); }
 
-  chat() { return this.all<ChatMessage>('SELECT id,role,text,at FROM (SELECT * FROM chat ORDER BY at DESC LIMIT 100) ORDER BY at'); }
-  addChat(m: ChatMessage) { this.run('INSERT OR REPLACE INTO chat VALUES(?,?,?,?)', m.id, m.role, redact(m.text), m.at); }
-  clearChat() { this.run('DELETE FROM chat'); }
+  // A Conversa e a memória saíram na 0.5. O que já estava guardado continua aqui até a pessoa apagar.
+  private oldChat() { return this.all<{ role: string; text: string; at: number }>('SELECT role,text,at FROM chat ORDER BY at'); }
+  private oldMemory() { return this.all<{ kind: string; text: string; at: number }>('SELECT kind,text,at FROM memory ORDER BY at'); }
+  oldCount() { return this.all<{ n: number }>('SELECT (SELECT count(*) FROM chat) + (SELECT count(*) FROM memory) AS n')[0]!.n; }
+  clearOld() { this.run('DELETE FROM chat'); this.run('DELETE FROM memory'); this.db.exec('VACUUM'); }
 
   exportAll() {
-    return { exportedAt: new Date().toISOString(), settings: this.settings(), apps: this.apps(), folders: this.folders(), routines: this.routines(), memory: this.memory(), history: this.history(), chat: this.chat() };
+    return { exportedAt: new Date().toISOString(), settings: this.settings(), apps: this.apps(), folders: this.folders(), routines: this.routines(), history: this.history(), memory: this.oldMemory(), chat: this.oldChat() };
   }
 }
